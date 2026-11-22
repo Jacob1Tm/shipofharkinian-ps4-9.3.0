@@ -131,6 +131,17 @@ jobs:
           cd ps4port
           bash scripts/fetch-soh-o2r.sh
 
+      - name: Inject achievement pixel-art icons into soh.o2r (run #33, via B)
+        # The 19 RGBA PNGs in assets/icon_achievements/ become
+        # textures/icon_achievements/*.png inside the archive that package.sh
+        # copies into the .pkg, so the game loads them from its own soh.o2r
+        # (HasFile guard in RegisterAchievementIcons) — no extra FTP step for
+        # the user, and no effect on achievement #1001 (HasActiveMod only
+        # looks at /data/soh/mods/).
+        run: |
+          cd ps4port
+          python3 scripts/inject-icons-soh-o2r.py
+
       - name: Cache cross-built dependencies
         id: cache-deps
         uses: actions/cache@v4
