@@ -119,10 +119,10 @@ index f356d214..dddd2494 100644
  
 diff --git a/soh/soh/Enhancements/Achievements/Achievements.cpp b/soh/soh/Enhancements/Achievements/Achievements.cpp
 new file mode 100644
-index 00000000..5d76460c
+index 00000000..a103e72e
 --- /dev/null
 +++ b/soh/soh/Enhancements/Achievements/Achievements.cpp
-@@ -0,0 +1,2984 @@
+@@ -0,0 +1,3016 @@
 +#include "Achievements.h"
 +#include "AchievementsNotify.h"
 +
@@ -416,9 +416,9 @@ index 00000000..5d76460c
 +    { 45, "Roll Roll and Away", "Rueda, rueda y vete", "Obtain the Bomb Bag upgrade in Goron City.",
 +      "Consigue la mejora de la bolsa de bombas en Goron City.", 5, Category::Vanilla, Type::None, false, nullptr, true },
 +    { 46, "Walking on a Tightrope", "Caminando por la cuerda floja",
-+      "Cross the Gerudo Valley bridge without falling.",
-+      "Cruza el puente del Valle Gerudo sin caer.", 5, Category::Vanilla, Type::Missable, false,
-+      nullptr, false },
++      "Open any chest in Goron City's boulder room without destroying the entrance blockade.",
++      "Abre un cofre en la sala de rocas de la Ciudad Goron sin destruir el bloqueo de la entrada.",
++      5, Category::Vanilla, Type::Missable, false, nullptr, true },
 +    { 48, "Bombchu Bowling Star", "Estrella del bowling bombchu",
 +      "Get a perfect score at Bombchu Bowling.", "Saca la puntuación perfecta en el bowling bombchu.",
 +      5, Category::Vanilla, Type::None, false, ICON_BOMBCHU, true },
@@ -807,7 +807,7 @@ index 00000000..5d76460c
 +}
 +
 +const char* TitleForCount(int count) {
-+    if (count >= 112) {
++    if (count >= 113) {
 +        return "Radiant";
 +    }
 +    if (count >= 75) {
@@ -840,7 +840,7 @@ index 00000000..5d76460c
 +        const char* name;
 +    } kTitles[] = {
 +        { 5, "Bronze" }, { 10, "Silver" }, { 15, "Gold" }, { 20, "Platinum" },
-+        { 25, "Diamond" }, { 50, "Ascendant" }, { 75, "Immortal" }, { 112, "Radiant" },
++        { 25, "Diamond" }, { 50, "Ascendant" }, { 75, "Immortal" }, { 113, "Radiant" },
 +    };
 +    for (const auto& title : kTitles) {
 +        if (count < title.at) {
@@ -871,7 +871,7 @@ index 00000000..5d76460c
 +}
 +
 +bool IsComplete() {
-+    return UnlockedCount() >= 112;
++    return UnlockedCount() >= 113;
 +}
 +
 +ImVec4 SlotColor() {
@@ -1011,8 +1011,8 @@ index 00000000..5d76460c
 +    // and the bribe counter (gAchievements.BribeCount) — without the
 +    // counter, #1023 would re-unlock on the first bribe after the reset.
 +    // Language and reward toggles are settings, not progress: untouched.
-+    // The registry does not change (still 112/113 implemented, 1000/1005
-+    // after run #29; #46 stays unimplemented).
++    // The registry does not change (113/113 implemented, 1005/1005
++    // after run #33; #46 implemented).
 +    for (const Def& def : kDefs) {
 +        CVarSetInteger(UnlockedCVar(def.id).c_str(), 0);
 +        CVarSetInteger(RevealedCVar(def.id).c_str(), 0);
@@ -1382,13 +1382,20 @@ index 00000000..5d76460c
 +                sHookFired[98] = true;
 +            }
 +            break;
-+        case ACTOR_BOSS_GANONDROF: // Phantom Ganon (run #29)
-+            // No verdict here on purpose: #13 is judged live by the
-+            // health poll in UpdateFightTracker (it must fire when his
-+            // health reaches 2, before the killing sword blow), and #94
-+            // has no detection at all (pre-existing gap from run #23:
-+            // marked implemented but never wired — see run29-progress.md,
-+            // NOT fixed in this run).
++        case ACTOR_BOSS_GANONDROF: // Phantom Ganon (run #29, #33)
++            // #13 is judged live by the health poll in UpdateFightTracker
++            // (it must fire when his health reaches 2, before the killing
++            // sword blow).
++            // #94 Dodgeball (run #33): no healing, 3 hearts only. healed
++            // catches every health increase (potions, hearts — the poll
++            // sees healthAccumulator drains); fairyUsed catches a fairy
++            // leaving its bottle. Edge case, same as #98: a fairy used at
++            // full health (heals nothing) still disqualifies — RA's note
++            // lists fairies explicitly, and the tracker cannot tell a
++            // wasted fairy from a healing one.
++            if (!sFight.healed && !sFight.fairyUsed && gSaveContext.healthCapacity == 0x30) {
++                sHookFired[94] = true;
++            }
 +            break;
 +        case ACTOR_BOSS_GANON: // Ganondorf
 +            // #29 King of Thieves: never fell off the platform, no fairy used.
@@ -2150,6 +2157,31 @@ index 00000000..5d76460c
 +            return Flags_GetItemGetInf(ITEMGETINF_0C);
 +        case 45: // Roll Roll and Away — bomb bag upgrade (rolling Goron).
 +            return Flags_GetInfTable(INFTABLE_11E);
++        case 46: // Walking on a Tightrope — boulder-room chest, entrance blockade intact (run #33).
++            // Goron City (scene 0x62), boulder room (room 0): its three
++            // chests are treasure flags 0, 1, 2 — no other chest in this
++            // scene uses those flags, so no room check is needed (and one
++            // would break the retroactive unlock: loading a save spawns
++            // Link in the main hall, room 3, not the boulder room).
++            // The entrance blockade is the row of three breakable
++            // boulders on the top floor of the main hall (Obj_Bombiwa
++            // switch flags 3, 9, 10, verified against the real ROM room
++            // data + the RA guide: "the rocks on the left of the
++            // tightrope" / "that row of boulders on the top floor").
++            // Bombing boulders INSIDE the boulder room (switch 32-41) is
++            // allowed — only the three top-floor ones void it.
++            // LIVE flags (actorCtx), not gSaveContext: the saved copy is
++            // only refreshed on save / scene exit (Play_SaveSceneFlags),
++            // so a direct read would miss a boulder broken minutes
++            // earlier in this session and unlock wrongly. The scene gate
++            // is required because Flags_Get* read the CURRENT scene.
++            if (gPlayState == nullptr || gPlayState->sceneNum != SCENE_GORON_CITY) {
++                return false;
++            }
++            return (Flags_GetTreasure(gPlayState, 0) || Flags_GetTreasure(gPlayState, 1) ||
++                    Flags_GetTreasure(gPlayState, 2)) &&
++                   !Flags_GetSwitch(gPlayState, 3) && !Flags_GetSwitch(gPlayState, 9) &&
++                   !Flags_GetSwitch(gPlayState, 10);
 +        case 48: // Bombchu Bowling Star — bomb bag upgrade (bowling).
 +            return Flags_GetItemGetInf(ITEMGETINF_11);
 +        case 51: // Stocking Nuts — BOUGHT Deku Nuts upgrade.
@@ -2971,7 +3003,7 @@ index 00000000..5d76460c
 +    sWasScrolling = (scrollDelta != 0.0f);
 +}
 +
-+// Run #30: completion fanfare deferred past the credits. If the 112th
++// Run #30: completion fanfare deferred past the credits. If the 113th
 +// unlock lands in END_CREDITS (e.g. #31), the fanfare would stomp the
 +// credits music; latch it and play it on the first normal gameplay frame.
 +static bool sFanfarePending = false;
@@ -3081,10 +3113,10 @@ index 00000000..5d76460c
 +    if (RewardEnabled("Jingle")) {
 +        Sfx_PlaySfxCentered(NA_SE_SY_CORRECT_CHIME);
 +    }
-+    // Fanfare exactly once, when the total first reaches 112 (all
++    // Fanfare exactly once, when the total first reaches 113 (all
 +    // implementable achievements). In END_CREDITS it is deferred (see
 +    // sFanfarePending): the credits music must not be stomped.
-+    if (unlockedBefore < 112 && UnlockedCount() >= 112 && RewardEnabled("Fanfare")) {
++    if (unlockedBefore < 113 && UnlockedCount() >= 113 && RewardEnabled("Fanfare")) {
 +        if (gSaveContext.gameMode == GAMEMODE_END_CREDITS) {
 +            sFanfarePending = true;
 +        } else {
@@ -3109,10 +3141,10 @@ index 00000000..5d76460c
 +} // namespace Achievements
 diff --git a/soh/soh/Enhancements/Achievements/Achievements.h b/soh/soh/Enhancements/Achievements/Achievements.h
 new file mode 100644
-index 00000000..40964bd2
+index 00000000..1aea6b96
 --- /dev/null
 +++ b/soh/soh/Enhancements/Achievements/Achievements.h
-@@ -0,0 +1,121 @@
+@@ -0,0 +1,120 @@
 +#pragma once
 +
 +#include <imgui.h>
@@ -3125,9 +3157,9 @@ index 00000000..40964bd2
 +// (90 vanilla / 625 pts + 23 Randomizer / 380 pts). Local only: NOT PSN
 +// trophies, NOT synced to RetroAchievements. Meta-progression: unlocks
 +// persist across saves and seeds and give no gameplay advantage.
-+// Implemented (run #29): 112/113, 1000/1005 pts — 89 vanilla / 620 pts
-+// + 23 Randomizer / 380 pts. #46 (Walking on a Tightrope, 5 pts) stays
-+// unimplemented by Lux's decision. Each achievement carries title +
++// Implemented (run #33): 113/113, 1005/1005 pts — 90 vanilla / 625 pts
++// + 23 Randomizer / 380 pts. #46 (Walking on a Tightrope, 5 pts) and
++// #94 (Dodgeball, 10 pts) implemented in run #33. Each achievement carries title +
 +// description in EN and ES; the display language is chosen in the
 +// Logros menu (gAchievements.Language).
 +// The 14 story achievements (13 progression + 1 win condition) are hidden
@@ -3204,8 +3236,7 @@ index 00000000..40964bd2
 +
 +// Ranks, titles and slot (run #30, visual rewards). Two independent
 +// axes: titles by COUNT of unlocked achievements, slot division by
-+// POINTS. "Complete" = 112 unlocked (all implementable achievements;
-+// #46 cannot unlock, so 113 is unreachable). Rank/title names are
++// POINTS. "Complete" = 113 unlocked (all achievements). Rank/title names are
 +// English proper nouns in both display languages.
 +struct RankInfo {
 +    const char* name; // Iron, Bronze, Silver, Gold, Platinum, Diamond, Ascendant, Immortal, Radiant
@@ -3216,12 +3247,12 @@ index 00000000..40964bd2
 +RankInfo RankForPoints(int points);
 +RankInfo CurrentRank(); // RankForPoints(UnlockedPoints())
 +const char* TitleForCount(int count); // Iron 0-4, Bronze 5, Silver 10, Gold 15, Platinum 20,
-+// Diamond 25, Ascendant 50, Immortal 75, Radiant 112
++// Diamond 25, Ascendant 50, Immortal 75, Radiant 113
 +// Next title after `count` (nullptr at Radiant); `needed` gets how many
 +// more unlocks it takes (0 at Radiant).
 +const char* NextTitleForCount(int count, int* needed);
 +int TriforcePieces(); // 0-3: one piece at 25, 50 and 75 unlocks
-+bool IsComplete();    // UnlockedCount() >= 112
++bool IsComplete();    // UnlockedCount() >= 113
 +// Slot colour: the current rank colour, or the free colour picked in
 +// the Logros menu (gAchievements.SlotColorR/G/B, default Radiant gold)
 +// once 1000 pts are reached. White when the Slot reward is off.
@@ -4248,7 +4279,7 @@ index feec116a..23900a4f 100644
  
 diff --git a/soh/soh/SohGui/SohMenuAchievements.cpp b/soh/soh/SohGui/SohMenuAchievements.cpp
 new file mode 100644
-index 00000000..5ad9eee3
+index 00000000..ea2fb3b0
 --- /dev/null
 +++ b/soh/soh/SohGui/SohMenuAchievements.cpp
 @@ -0,0 +1,820 @@
@@ -4387,7 +4418,7 @@ index 00000000..5ad9eee3
 +    { 50, "Ascendant", "Golden Triforce HUD icon + Triforce piece 2",
 +      "Icono dorado del HUD + pieza 2 de la Triforce" },
 +    { 75, "Immortal", "Full golden logo + Triforce piece 3", "Logo dorado completo + pieza 3 de la Triforce" },
-+    { 112, "Radiant", "Radiant slot + free colour + secret message + fanfare",
++    { 113, "Radiant", "Radiant slot + free colour + secret message + fanfare",
 +      "Slot Radiante + color libre + mensaje secreto + fanfarria" },
 +};
 +
@@ -4610,7 +4641,7 @@ index 00000000..5ad9eee3
 +        }
 +    }
 +
-+    // Secret message: letter block, only at 112 + SecretMessage on.
++    // Secret message: letter block, only at 113 + SecretMessage on.
 +    if (Achievements::IsComplete() && Achievements::RewardEnabled("SecretMessage")) {
 +        ImGui::PushStyleColor(ImGuiCol_ChildBg, kPalPanel);
 +        ImGui::PushStyleColor(ImGuiCol_Border, kPalGold);
