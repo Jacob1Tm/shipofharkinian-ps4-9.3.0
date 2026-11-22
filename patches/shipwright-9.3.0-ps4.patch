@@ -119,10 +119,10 @@ index f356d214..dddd2494 100644
  
 diff --git a/soh/soh/Enhancements/Achievements/Achievements.cpp b/soh/soh/Enhancements/Achievements/Achievements.cpp
 new file mode 100644
-index 00000000..9390fa51
+index 00000000..5d76460c
 --- /dev/null
 +++ b/soh/soh/Enhancements/Achievements/Achievements.cpp
-@@ -0,0 +1,2963 @@
+@@ -0,0 +1,2984 @@
 +#include "Achievements.h"
 +#include "AchievementsNotify.h"
 +
@@ -426,8 +426,8 @@ index 00000000..9390fa51
 +      "Explota un ratón con una bomba.", 5, Category::Vanilla, Type::None, false, nullptr, true },
 +    { 50, "On Fire", "En llamas", "Set yourself on fire.",
 +      "Préndete fuego.", 5, Category::Vanilla, Type::None, false, ICON_ARROW_FIRE, true },
-+    { 51, "Stocking Nuts", "Almacenando nueces", "Collect 50 Deku Nuts.",
-+      "Consigue 50 nueces Deku.", 5, Category::Vanilla, Type::Missable, false, ICON_DEKU_NUT, true },
++    { 51, "Stocking Nuts", "Almacenando nueces", "Purchase a Deku Nuts upgrade in the Lost Woods.",
++      "Compra una mejora de nueces Deku en el Bosque Perdido.", 5, Category::Vanilla, Type::Missable, false, ICON_DEKU_NUT, true },
 +    { 52, "Magic Beans", "Frijoles mágicos", "Plant all 10 Magic Beans.",
 +      "Planta los 10 frijoles mágicos.", 5, Category::Vanilla, Type::None, false, ICON_MAGIC_BEAN, true },
 +    { 53, "The Way the World Learns to Dive", "Como el mundo aprende a bucear",
@@ -960,6 +960,21 @@ index 00000000..9390fa51
 +
 +extern "C" int Achievements_IsRewardEnabled(const char* suffix) {
 +    return RewardEnabled(suffix) ? 1 : 0;
++}
++
++// Run #32: slot colour for C game code (file-select window tint).
++// Packed 0xRRGGBB from SlotColor() (0-255 per channel). SlotColor()
++// components are 0..1 by construction (rank defs are x/255; the free
++// colour CVar is clamped 0..1 by the menu's ColorEdit3), so each byte
++// stays in range; the clamp below is belt-and-braces against a
++// hand-edited CVar.
++extern "C" unsigned int Achievements_GetSlotColorRGB(void) {
++    const ImVec4 c = SlotColor();
++    const auto toByte = [](float v) {
++        unsigned int b = static_cast<unsigned int>(v * 255.0f + 0.5f);
++        return b > 255u ? 255u : b;
++    };
++    return (toByte(c.x) << 16) | (toByte(c.y) << 8) | toByte(c.z);
 +}
 +
 +// Bribe counter for #1023 (Randomizer: bribe the guard 20 times, 200
@@ -2616,14 +2631,17 @@ index 00000000..9390fa51
 +// it is the section window itself, a section column ("... Settings
 +// Column N"), a named list child (Randomizer's ChildIncludedLocations
 +// etc.) — or the achievement list (##achlist). Anonymous "##" children
-+// (##rewardcard, ##rankcard, ##achrow, ##secretletter) must NEVER eat the
-+// stick scroll: the run #30 log proves 10/17 scroll sessions landed on
++// (##rankcard, ##achrow, ##secretletter) must NEVER eat the stick
++// scroll: the run #30 log proves 10/17 scroll sessions landed on
 +// ##rewardcard_* windows with ScrollMax.y = 8, so the stick moved the
 +// card 8 px and the list never moved (Scroll.y never passed 308/11234).
-+// The one exception is ##achlist itself: it IS a "##" child, and it is
-+// the window the stick must move. Any other "##" child with a genuinely
-+// large ScrollMax (> 100 px) stays eligible, so a big anonymous list in
-+// another section keeps working; the cards (<= 8 px) are excluded.
++// Run #32: the reward cards are flat content of the section window now
++// (no ##rewardcard_* window exists at all), so this guard is a second
++// defence only. The ##achlist exception below is kept as-is but unused:
++// the #32 lists are back in the section flow, so no ##achlist child
++// exists anymore. Any other "##" child with a genuinely large ScrollMax
++// (> 100 px) stays eligible, so a big anonymous list in another section
++// keeps working; the cards (<= 8 px) are excluded.
 +// The 100 px line also separates a real list from a residual: once the
 +// section's content fits (its only scrolling part is ##achlist), the
 +// section window itself keeps ~3x WindowPadding of ScrollMax
@@ -2657,9 +2675,12 @@ index 00000000..9390fa51
 +    // The hovered section window, if any — but a hovered window with only
 +    // a residual ScrollMax (<= 100 px) defers to its largest
 +    // scroll-candidate descendant: the list inside it. (Run #31: the
-+    // Logros section window keeps ~24 px of residual ScrollMax once its
-+    // content fits, while ##achlist holds ~11000 px; returning the section
-+    // would move the header 24 px and strand the list.) A hovered window
++    // Logros section window kept ~24 px of residual ScrollMax once its
++    // content fit, while ##achlist held ~11000 px; returning the section
++    // would move the header 24 px and strand the list. Run #32: the
++    // lists are back in the section flow, so the section itself holds
++    // the ~11000 px and this branch does not trigger for Logros — it
++    // stays for other sections with a big inner list.) A hovered window
 +    // with a real ScrollMax scrolls itself, as before.
 +    ImGuiWindow* hovered = ctx->HoveredWindow;
 +    if (IsScrollCandidateWindow(hovered)) {
@@ -3088,7 +3109,7 @@ index 00000000..9390fa51
 +} // namespace Achievements
 diff --git a/soh/soh/Enhancements/Achievements/Achievements.h b/soh/soh/Enhancements/Achievements/Achievements.h
 new file mode 100644
-index 00000000..50a32dad
+index 00000000..40964bd2
 --- /dev/null
 +++ b/soh/soh/Enhancements/Achievements/Achievements.h
 @@ -0,0 +1,121 @@
@@ -3114,9 +3135,9 @@ index 00000000..50a32dad
 +// warning). Visual rewards (slot, titles, Triforce, logo, HUD, secret
 +// message, jingle, fanfare) landed in run #30: menu header + reward cards
 +// + icons (SohMenuAchievements.cpp), logo glow/gold (z_en_mag.c), HUD
-+// Triforce icon (z_parameter.c), jingle/fanfare (Tick, below). Still
-+// pending: the slot tint on the file-select screen (z_file_choose.c) —
-+// SlotColor() below is ready for it.
++// Triforce icon (z_parameter.c), jingle/fanfare (Tick, below), slot tint
++// on the file-select screen (z_file_choose.c, run #32 — the window is
++// tinted with SlotColor() via Achievements_GetSlotColorRGB()).
 +
 +namespace Achievements {
 +
@@ -3215,10 +3236,10 @@ index 00000000..50a32dad
 +} // namespace Achievements
 diff --git a/soh/soh/Enhancements/Achievements/AchievementsNotify.h b/soh/soh/Enhancements/Achievements/AchievementsNotify.h
 new file mode 100644
-index 00000000..8e791821
+index 00000000..454f8539
 --- /dev/null
 +++ b/soh/soh/Enhancements/Achievements/AchievementsNotify.h
-@@ -0,0 +1,44 @@
+@@ -0,0 +1,49 @@
 +#pragma once
 +// Bridge so C actor code can report an achievement event to the C++
 +// Achievements module. The call only latches a pending flag; Tick()
@@ -3260,6 +3281,11 @@ index 00000000..8e791821
 +int Achievements_GetUnlockedCount(void);
 +int Achievements_GetUnlockedPoints(void);
 +int Achievements_IsRewardEnabled(const char* suffix); // 1 = on (RewardEnabled); "Slot", "LogoGlow", "HudIcon", ...
++// Run #32: slot colour for the file-select window tint (z_file_choose.c).
++// Packed 0xRRGGBB from SlotColor() (0-255 per channel); white when the
++// Slot reward is off, so multiplying the window colour by it leaves the
++// vanilla look unchanged.
++unsigned int Achievements_GetSlotColorRGB(void);
 +#ifdef __cplusplus
 +}
 +#endif
@@ -4222,10 +4248,10 @@ index feec116a..23900a4f 100644
  
 diff --git a/soh/soh/SohGui/SohMenuAchievements.cpp b/soh/soh/SohGui/SohMenuAchievements.cpp
 new file mode 100644
-index 00000000..837e3665
+index 00000000..5ad9eee3
 --- /dev/null
 +++ b/soh/soh/SohGui/SohMenuAchievements.cpp
-@@ -0,0 +1,850 @@
+@@ -0,0 +1,820 @@
 +#include <algorithm>
 +#include <imgui.h>
 +#include <fast/Fast3dGui.h>
@@ -4368,13 +4394,12 @@ index 00000000..837e3665
 +static void DrawLanguageButtons() {
 +    const int lang = Achievements::Language();
 +    ImGui::TextColored(kPalMuted, "%s", Achievements::Tr("MENU LANGUAGE", "IDIOMA DEL MENÚ").c_str());
-+    // Run #31 (compactación): la pista va en la MISMA fila que los botones
-+    // (antes era una línea propia bajo ellos): cabe de sobra entre la
-+    // etiqueta y los botones, así que la fila de idioma ocupa una sola línea.
-+    // La pista es visible por diseño: el log de la #30 prueba que los
-+    // botones solos nunca se encontraron (12 clics R2, todos bajo la
-+    // cabecera). Sin glifo △: la fuente del menú puede no llevar U+25B3,
-+    // así que la palabra "Triángulo" se escribe entera (nada de tofu).
++    // Run #31 (Lux): la pista va en la MISMA fila que los botones, visible
++    // a primera vista: el log de la #30 prueba que los botones solos nunca
++    // se encontraron (12 clics R2, todos bajo la cabecera). Sin glifo △:
++    // la fuente del menú puede no llevar U+25B3, así que la palabra
++    // "Triángulo" se escribe entera (nada de tofu). Se conserva en la #32
++    // (el atajo con Triángulo funcionó bien en consola).
 +    ImGui::SameLine(0, ImGui::GetStyle().ItemSpacing.x);
 +    ImGui::TextColored(kPalGold, "%s",
 +                       Achievements::Tr("Triangle: change language", "Triángulo: cambiar idioma").c_str());
@@ -4398,6 +4423,8 @@ index 00000000..837e3665
 +        ImGui::PushStyleColor(ImGuiCol_ButtonActive,
 +                              active ? ImVec4(0.85f, 0.68f, 0.20f, 1.0f) : ImVec4(0.20f, 0.23f, 0.28f, 1.0f));
 +        ImGui::PushStyleColor(ImGuiCol_Text, active ? kPillGoldFg : kPalMuted);
++        // Run #31: botones de 36 px de alto (antes 30) para que se vean
++        // más grandes; se conservan en la #32.
 +        if (ImGui::Button(buttons[i].label, ImVec2(btnW, 36))) {
 +            if (lang != buttons[i].value) {
 +                CVarSetInteger("gAchievements.Language", buttons[i].value);
@@ -4409,8 +4436,6 @@ index 00000000..837e3665
 +        }
 +        ImGui::PopStyleColor(4);
 +    }
-+    // (La pista "Triángulo: cambiar idioma" vive ahora en la fila de arriba,
-+    // junto a los botones — ver DrawLanguageButtons.)
 +}
 +
 +static void DrawRewardsHeader(WidgetInfo&) {
@@ -4426,9 +4451,7 @@ index 00000000..837e3665
 +
 +    DrawLanguageButtons();
 +
-+    // Title + unseen dot, on one line with the subtitle (compactación
-+    // run #31): el punto dorado queda en el hueco de 24 px entre el título
-+    // y el subtítulo, así que nunca se solapa con el texto.
++    // Title + unseen dot.
 +    ImGui::TextColored(kPalGold, "%s", Achievements::Tr("ACHIEVEMENTS", "LOGROS").c_str());
 +    if (Achievements::HasUnseen()) {
 +        const ImVec2 rmin = ImGui::GetItemRectMin();
@@ -4436,22 +4459,17 @@ index 00000000..837e3665
 +        ImGui::GetWindowDrawList()->AddCircleFilled(
 +            ImVec2(rmax.x + 12, (rmin.y + rmax.y) * 0.5f), 5.0f, ImGui::GetColorU32(kPalGold));
 +    }
-+    ImGui::SameLine(0, 24.0f);
 +    ImGui::TextColored(kPalMuted, "%s",
 +                       Achievements::Tr(spdlog::fmt_lib::format("{} achievements in total · Vanilla + Randomizer",
 +                                                                total),
 +                                        spdlog::fmt_lib::format("{} logros en total · Vainilla + Randomizer", total))
 +                           .c_str());
 +
-+    // Stats row (compactación run #31): Triforce + conteos + puntos en UNA
-+    // línea, y luego la barra de progreso. Antes eran 4 filas (Triforce,
-+    // conteo, barra, puntos); ahora 1 fila + barra. El lado de la Triforce
-+    // baja de 22 a 18 (la fila mide 31 px en vez de 38).
-+    const int pct = total > 0 ? (count * 100 / total) : 0;
++    // Filling Triforce (ImDrawList triangles; gated by the Triforce switch).
 +    if (Achievements::RewardEnabled("Triforce")) {
 +        ImDrawList* dl = ImGui::GetWindowDrawList();
 +        const ImVec2 origin = ImGui::GetCursorScreenPos();
-+        const float side = 18.0f;
++        const float side = 22.0f;
 +        DrawTriforce(dl, origin, side, pieces);
 +        ImGui::Dummy(ImVec2(side * 2.0f, side * 2.0f * 0.866f));
 +        ImGui::SameLine();
@@ -4459,38 +4477,34 @@ index 00000000..837e3665
 +                           Achievements::Tr(spdlog::fmt_lib::format("TRIFORCE COMPLETE · {}/3", pieces),
 +                                            spdlog::fmt_lib::format("TRIFORCE COMPLETO · {}/3", pieces))
 +                               .c_str());
-+        ImGui::SameLine();
 +    }
++
++    // Progress (count) + points.
++    const int pct = total > 0 ? (count * 100 / total) : 0;
 +    ImGui::TextColored(kPalCream, "%s",
 +                       spdlog::fmt_lib::format("{}/{} · {}%", count, total, pct).c_str());
-+    ImGui::SameLine();
-+    if (points >= maxPoints) {
-+        ImGui::TextColored(kPalGreen, "%s",
-+                           Achievements::Tr(spdlog::fmt_lib::format("{}/{} pts · Maximum reached!", points, maxPoints),
-+                                            spdlog::fmt_lib::format("{}/{} pts · ¡Máximo alcanzado!", points, maxPoints))
-+                               .c_str());
-+    } else {
-+        ImGui::TextColored(kPalMuted, "%s",
-+                           Achievements::Tr(spdlog::fmt_lib::format("{}/{} pts · {} pts to the maximum", points,
-+                                                                    maxPoints, maxPoints - points),
-+                                            spdlog::fmt_lib::format("{}/{} pts · Faltan {} pts para el máximo", points,
-+                                                                    maxPoints, maxPoints - points))
-+                               .c_str());
-+    }
 +    ImGui::PushStyleColor(ImGuiCol_PlotHistogram, kPalGold);
 +    ImGui::PushStyleColor(ImGuiCol_FrameBg, kPalLine);
 +    ImGui::ProgressBar(total > 0 ? static_cast<float>(count) / total : 0.0f, ImVec2(-1, 14), "");
 +    ImGui::PopStyleColor(2);
++    ImGui::TextColored(kPalCream, "%s",
++                       spdlog::fmt_lib::format("{}/{} pts", points, maxPoints).c_str());
++    ImGui::SameLine();
++    if (points >= maxPoints) {
++        ImGui::TextColored(kPalGreen, "%s", Achievements::Tr("Maximum reached!", "¡Máximo alcanzado!").c_str());
++    } else {
++        ImGui::TextColored(kPalMuted, "%s",
++                           Achievements::Tr(spdlog::fmt_lib::format("{} pts to the maximum", maxPoints - points),
++                                            spdlog::fmt_lib::format("Faltan {} pts para el máximo", maxPoints - points))
++                               .c_str());
++    }
 +
 +    // Rank card.
 +    ImGui::PushStyleColor(ImGuiCol_ChildBg, kPalPanel);
 +    ImGui::PushStyleColor(ImGuiCol_Border, kPalGold);
 +    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 12.0f);
 +    ImGui::BeginChild("##rankcard", ImVec2(0, 0), ImGuiChildFlags_Border | ImGuiChildFlags_AutoResizeY);
-+    // Rank card, 2 lines (compactación run #31): rango + (siguiente rango
-+    // + slot). Antes: 4 líneas (etiqueta, rango, siguiente, slot).
-+    ImGui::TextColored(kPalMuted, "%s", Achievements::Tr("CURRENT RANK:", "RANGO ACTUAL:").c_str());
-+    ImGui::SameLine();
++    ImGui::TextColored(kPalMuted, "%s", Achievements::Tr("CURRENT RANK", "RANGO ACTUAL").c_str());
 +    if (Achievements::RewardEnabled("Title")) {
 +        ImGui::TextColored(rank.color, "%s", title);
 +    } else {
@@ -4498,19 +4512,20 @@ index 00000000..837e3665
 +    }
 +    if (nextTitle != nullptr) {
 +        ImGui::TextColored(kPalMuted, "%s",
-+                           Achievements::Tr(spdlog::fmt_lib::format("Next rank: {} — {} more achievements · Slot: {} · division {}/25",
-+                                                                    nextTitle, needed, rank.name, rank.division),
-+                                            spdlog::fmt_lib::format("Siguiente rango: {} — faltan {} logros · Slot: {} · división {}/25",
-+                                                                    nextTitle, needed, rank.name, rank.division))
++                           Achievements::Tr(spdlog::fmt_lib::format("Next rank: {} — {} more achievements", nextTitle,
++                                                                    needed),
++                                            spdlog::fmt_lib::format("Siguiente rango: {} — faltan {} logros",
++                                                                    nextTitle, needed))
 +                               .c_str());
 +    } else {
 +        ImGui::TextColored(kPalGreen, "%s",
-+                           Achievements::Tr(spdlog::fmt_lib::format("Highest rank reached! · Slot: {} · division {}/25",
-+                                                                    rank.name, rank.division),
-+                                            spdlog::fmt_lib::format("¡Rango máximo alcanzado! · Slot: {} · división {}/25",
-+                                                                    rank.name, rank.division))
-+                               .c_str());
++                           Achievements::Tr("Highest rank reached!", "¡Rango máximo alcanzado!").c_str());
 +    }
++    ImGui::TextColored(kPalMuted, "%s",
++                       Achievements::Tr(spdlog::fmt_lib::format("Slot: {} · division {}/25", rank.name,
++                                                                rank.division),
++                                        spdlog::fmt_lib::format("Slot: {} · división {}/25", rank.name, rank.division))
++                           .c_str());
 +    ImGui::EndChild();
 +    ImGui::PopStyleVar();
 +    ImGui::PopStyleColor(2);
@@ -4543,9 +4558,7 @@ index 00000000..837e3665
 +        const float availW = ImGui::GetContentRegionAvail().x;
 +        const float gap = 4.0f;
 +        const float boxW = (availW - 7 * gap) / 8.0f;
-+        // Run #31 (compactación): cajas de 22 px en vez de 34 (el número cabe
-+        // de sobra: la fuente es de 13 px).
-+        const float boxH = 22.0f;
++        const float boxH = 34.0f;
 +        ImDrawList* dl = ImGui::GetWindowDrawList();
 +        const ImVec2 p0 = ImGui::GetCursorScreenPos();
 +        const Milestone* nextMs = nullptr;
@@ -4646,32 +4659,42 @@ index 00000000..837e3665
 +    const float availW = ImGui::GetContentRegionAvail().x;
 +    const float spacingX = ImGui::GetStyle().ItemSpacing.x;
 +    const float spacingY = ImGui::GetStyle().ItemSpacing.y;
-+    // Run #31 (compactación): 8 tarjetas en UNA fila en ventanas anchas (la
-+    // sección de PS4 mide ~1360 px: cada tarjeta queda en ~165 px y el
-+    // título más largo sigue cabiendo en 1–2 líneas sobre el interruptor).
-+    // Ventanas estrechas vuelven a 4 o 2 columnas como antes. cardH 116 →
-+    // 84: título (1–2 líneas) + interruptor (26) + padding caben (el
-+    // interruptor va en cardH - pad - 26).
-+    const int cols = (availW >= 1100.0f) ? 8 : (availW >= 520.0f) ? 4 : 2;
++    const int cols = (availW >= 520.0f) ? 4 : 2;
 +    const float cardW = (availW - (cols - 1) * spacingX) / cols;
-+    const float cardH = 84.0f;
++    const float cardH = 116.0f;
 +    const float pad = ImGui::GetStyle().WindowPadding.y;
 +
++    // Run #32 (Lux): las tarjetas son contenido PLANO de la ventana de
++    // sección, NO ventanas hijo. La run #30 probó que una ##rewardcard_*
++    // hija se come el scroll de la palanca (ScrollMax.y = 8: la palanca
++    // movía la tarjeta 8 px y la lista nunca se movía); la #31 lo arregló
++    // en el targeting, pero Lux rechazó la compactación que venía con
++    // ella, así que las tarjetas vuelven a tamaño #30 (4x2, 116 px) sin
++    // ventana propia en absoluto. El fondo se pinta en la draw list de la
++    // ventana de sección y el título + interruptor se colocan con
++    // posiciones absolutas de cursor dentro del rectángulo pintado. No
++    // existe ninguna ventana ##rewardcard_*, así que FindMenuScrollWindow
++    // no puede devolverla nunca (IsScrollCandidateWindow queda como
++    // segunda defensa).
++    const ImVec2 gridOrigin = ImGui::GetCursorScreenPos();
 +    for (int i = 0; i < 8; i++) {
 +        const RewardCard& card = kRewardCards[i];
 +        const bool on = Achievements::RewardEnabled(card.suffix);
-+        if (i > 0 && i % cols != 0) {
-+            ImGui::SameLine(0, spacingX);
-+        }
++        const int col = i % cols;
++        const int row = i / cols;
++        const ImVec2 cardPos(gridOrigin.x + col * (cardW + spacingX),
++                             gridOrigin.y + row * (cardH + spacingY));
 +        ImGui::PushID(card.suffix);
-+        ImGui::PushStyleColor(ImGuiCol_ChildBg, kPalCard);
-+        ImGui::PushStyleColor(ImGuiCol_Border, kPalLine);
-+        ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 12.0f);
-+        ImGui::BeginChild("##rewardcard", ImVec2(cardW, cardH), ImGuiChildFlags_Border);
++        ImDrawList* dl = ImGui::GetWindowDrawList();
++        dl->AddRectFilled(cardPos, ImVec2(cardPos.x + cardW, cardPos.y + cardH),
++                          ImGui::GetColorU32(kPalCard), 12.0f);
++        dl->AddRect(cardPos, ImVec2(cardPos.x + cardW, cardPos.y + cardH),
++                    ImGui::GetColorU32(kPalLine), 12.0f);
++        ImGui::SetCursorScreenPos(ImVec2(cardPos.x + pad, cardPos.y + pad));
 +        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + cardW - 2 * pad);
 +        ImGui::TextColored(kPalCream, "%s", Achievements::Tr(card.nameEn, card.nameEs).c_str());
 +        ImGui::PopTextWrapPos();
-+        ImGui::SetCursorPosY(cardH - pad - 26.0f);
++        ImGui::SetCursorScreenPos(ImVec2(cardPos.x + pad, cardPos.y + cardH - pad - 26.0f));
 +        if (DrawSwitchButton("##switch", on)) {
 +            CVarSetInteger((std::string("gAchievements.Reward.") + card.suffix).c_str(), on ? 0 : 1);
 +            SaveAchievementsCvars();
@@ -4682,14 +4705,15 @@ index 00000000..837e3665
 +        }
 +        ImGui::SameLine();
 +        ImGui::TextColored(on ? kPalGold : kPalMuted, "%s", on ? "ON" : "OFF");
-+        ImGui::EndChild();
-+        ImGui::PopStyleVar();
-+        ImGui::PopStyleColor(2);
 +        ImGui::PopID();
-+        if (i % cols == cols - 1) {
-+            ImGui::Dummy(ImVec2(0, spacingY * 0.5f));
-+        }
 +    }
++    // Avanzar el cursor de la sección por debajo de toda la rejilla, para
++    // que lo que sigue empiece debajo de ella y la altura con scroll de
++    // la ventana la incluya.
++    const int gridRows = (8 + cols - 1) / cols;
++    ImGui::SetCursorScreenPos(
++        ImVec2(gridOrigin.x, gridOrigin.y + gridRows * cardH + (gridRows - 1) * spacingY));
++    ImGui::Dummy(ImVec2(0, spacingY * 0.5f));
 +
 +    // Free slot colour (only at 1000 pts, Slot reward on). Stored as 3
 +    // float CVars; default Radiant gold #e6c619.
@@ -4869,76 +4893,51 @@ index 00000000..837e3665
 +    // Opening the list marks the new unlocks as seen (clears the badge).
 +    Achievements::MarkSeen();
 +
-+    // Run #31 (compactación): el conteo va DENTRO del separador "Logros"
-+    // (antes: línea de conteo + separador, 2 elementos). El separador
-+    // WIDGET_SEPARATOR_TEXT "Logros" de AddMenuAchievements se quitó; esta
-+    // línea en vivo lo reemplaza y el conteo sigue siempre visible.
-+    ImGui::SeparatorText(Achievements::Tr(
-+        spdlog::fmt_lib::format("Achievements: {}/{}  ·  Points: {}/{}",
-+                                Achievements::CategoryUnlockedCount(Achievements::Category::Vanilla),
-+                                Achievements::CategoryTotalCount(Achievements::Category::Vanilla),
-+                                Achievements::CategoryUnlockedPoints(Achievements::Category::Vanilla),
-+                                Achievements::CategoryPoints(Achievements::Category::Vanilla)),
-+        spdlog::fmt_lib::format("Logros: {}/{}  ·  Puntos: {}/{}",
-+                                Achievements::CategoryUnlockedCount(Achievements::Category::Vanilla),
-+                                Achievements::CategoryTotalCount(Achievements::Category::Vanilla),
-+                                Achievements::CategoryUnlockedPoints(Achievements::Category::Vanilla),
-+                                Achievements::CategoryPoints(Achievements::Category::Vanilla)))
-+                             .c_str());
-+    // Run #31: ONLY the rows scroll. They live in their own child
-+    // (##achlist) sized to the section's remaining visible height, so the
-+    // header, the reward grid, L3+R3 and the reset stay fixed above it
-+    // and the section window itself never scrolls (its content fits).
-+    // Height from code, not invented: GetContentRegionAvail().y is the
-+    // visible height left in the section window below the cursor — the
-+    // section window is capped at columnHeight by Menu::DrawElement's
-+    // size constraints, so this is exactly the space the list may take.
-+    // (Run #30 log: the list started at ~770 px of an 11234 px section
-+    // and the stick never moved it past 308 — the whole section scrolled
-+    // as one window and the cards ate the input.)
-+    const float listH = ImGui::GetContentRegionAvail().y;
-+    if (ImGui::BeginChild("##achlist", ImVec2(0, listH))) {
-+        for (const Achievements::Def& def : Achievements::GetDefs()) {
-+            if (def.category != Achievements::Category::Vanilla) {
-+                continue;
-+            }
-+            DrawAchievementRow(def);
++    ImGui::Text("%s",
++                Achievements::Tr(
++                    spdlog::fmt_lib::format("Achievements: {}/{}  ·  Points: {}/{}",
++                                            Achievements::CategoryUnlockedCount(Achievements::Category::Vanilla),
++                                            Achievements::CategoryTotalCount(Achievements::Category::Vanilla),
++                                            Achievements::CategoryUnlockedPoints(Achievements::Category::Vanilla),
++                                            Achievements::CategoryPoints(Achievements::Category::Vanilla)),
++                    spdlog::fmt_lib::format("Logros: {}/{}  ·  Puntos: {}/{}",
++                                            Achievements::CategoryUnlockedCount(Achievements::Category::Vanilla),
++                                            Achievements::CategoryTotalCount(Achievements::Category::Vanilla),
++                                            Achievements::CategoryUnlockedPoints(Achievements::Category::Vanilla),
++                                            Achievements::CategoryPoints(Achievements::Category::Vanilla)))
++                    .c_str());
++    ImGui::Separator();
++    for (const Achievements::Def& def : Achievements::GetDefs()) {
++        if (def.category != Achievements::Category::Vanilla) {
++            continue;
 +        }
++        DrawAchievementRow(def);
 +    }
-+    ImGui::EndChild();
 +}
 +
 +static void DrawRandomizerList(WidgetInfo&) {
 +    Achievements::MarkSeen();
 +
-+    // Run #31 (compactación): igual que en vainilla — el conteo va dentro
-+    // del separador (antes: línea de conteo + separador).
-+    ImGui::SeparatorText(Achievements::Tr(
-+        spdlog::fmt_lib::format("Randomizer achievements: {}/{}  ·  Points: {}/{}",
-+                                Achievements::CategoryUnlockedCount(Achievements::Category::Randomizer),
-+                                Achievements::CategoryTotalCount(Achievements::Category::Randomizer),
-+                                Achievements::CategoryUnlockedPoints(Achievements::Category::Randomizer),
-+                                Achievements::CategoryPoints(Achievements::Category::Randomizer)),
-+        spdlog::fmt_lib::format("Logros del Randomizer: {}/{}  ·  Puntos: {}/{}",
-+                                Achievements::CategoryUnlockedCount(Achievements::Category::Randomizer),
-+                                Achievements::CategoryTotalCount(Achievements::Category::Randomizer),
-+                                Achievements::CategoryUnlockedPoints(Achievements::Category::Randomizer),
-+                                Achievements::CategoryPoints(Achievements::Category::Randomizer)))
-+                             .c_str());
-+    // Run #31: same as DrawVanillaList — only the rows scroll, inside
-+    // their own ##achlist child sized to the section's remaining visible
-+    // height. (The Randomizer sidebar has no header/grid of its own, so
-+    // the child takes almost the whole section here.)
-+    const float listH = ImGui::GetContentRegionAvail().y;
-+    if (ImGui::BeginChild("##achlist", ImVec2(0, listH))) {
-+        for (const Achievements::Def& def : Achievements::GetDefs()) {
-+            if (def.category != Achievements::Category::Randomizer) {
-+                continue;
-+            }
-+            DrawAchievementRow(def);
++    ImGui::Text("%s",
++                Achievements::Tr(
++                    spdlog::fmt_lib::format("Achievements: {}/{}  ·  Points: {}/{}",
++                                            Achievements::CategoryUnlockedCount(Achievements::Category::Randomizer),
++                                            Achievements::CategoryTotalCount(Achievements::Category::Randomizer),
++                                            Achievements::CategoryUnlockedPoints(Achievements::Category::Randomizer),
++                                            Achievements::CategoryPoints(Achievements::Category::Randomizer)),
++                    spdlog::fmt_lib::format("Logros: {}/{}  ·  Puntos: {}/{}",
++                                            Achievements::CategoryUnlockedCount(Achievements::Category::Randomizer),
++                                            Achievements::CategoryTotalCount(Achievements::Category::Randomizer),
++                                            Achievements::CategoryUnlockedPoints(Achievements::Category::Randomizer),
++                                            Achievements::CategoryPoints(Achievements::Category::Randomizer)))
++                    .c_str());
++    ImGui::Separator();
++    for (const Achievements::Def& def : Achievements::GetDefs()) {
++        if (def.category != Achievements::Category::Randomizer) {
++            continue;
 +        }
++        DrawAchievementRow(def);
 +    }
-+    ImGui::EndChild();
 +}
 +
 +// "Reiniciar logros" (run #26, Lux): destructive, so two steps. First
@@ -4956,9 +4955,6 @@ index 00000000..837e3665
 +                                        "Borra todos los desbloqueos, revelados y el contador de sobornos.")
 +                           .c_str());
 +    if (!gResetConfirmArmed) {
-+        // Run #31 (compactación): el botón va en la misma línea que la
-+        // descripción (antes era una línea propia).
-+        ImGui::SameLine();
 +        if (ImGui::Button(Achievements::Tr("Reset achievements", "Reiniciar logros").c_str())) {
 +            gResetConfirmArmed = true;
 +        }
@@ -4994,11 +4990,9 @@ index 00000000..837e3665
 +    AddWidget(path, "Rewards header", WIDGET_CUSTOM).CustomFunction(DrawRewardsHeader);
 +    AddWidget(path, Achievements::Tr("Rewards", "Recompensas"), WIDGET_SEPARATOR_TEXT);
 +    AddWidget(path, "Rewards grid", WIDGET_CUSTOM).CustomFunction(DrawRewardsGrid);
-+    // Run #31 (compactación): etiqueta a la izquierda del combo en UNA línea
-+    // (antes: etiqueta arriba + combo abajo, 2 líneas).
 +    AddWidget(path, Achievements::Tr("L3+R3 action", "Acción de L3+R3"), WIDGET_CVAR_COMBOBOX)
 +        .CVar("gAchievements.L3R3Mode")
-+        .Options(ComboboxOptions().ComboMap(l3r3Modes).DefaultIndex(1).LabelPosition(LabelPositions::Near).ComponentAlignment(ComponentAlignments::Right));
++        .Options(ComboboxOptions().ComboMap(l3r3Modes).DefaultIndex(1));
 +
 +    // "Reiniciar logros" (run #26, Lux): destructive reset of ALL
 +    // achievements, with confirmation. Custom widget: the button text is
@@ -5008,6 +5002,7 @@ index 00000000..837e3665
 +    AddWidget(path, Achievements::Tr("Reset achievements", "Reiniciar logros"), WIDGET_CUSTOM)
 +        .CustomFunction(DrawResetAchievements);
 +
++    AddWidget(path, Achievements::Tr("Achievements", "Logros"), WIDGET_SEPARATOR_TEXT);
 +    AddWidget(path, Achievements::Tr("Vanilla achievements", "Logros vainilla"), WIDGET_CUSTOM)
 +        .CustomFunction(DrawVanillaList);
 +
@@ -5041,6 +5036,7 @@ index 00000000..837e3665
 +    { "L3+R3 action", "Acción de L3+R3" },
 +    { "Rewards", "Recompensas" },
 +    { "Reset achievements", "Reiniciar logros" },
++    { "Achievements", "Logros" },
 +    { "Vanilla achievements", "Logros vainilla" },
 +    { "Randomizer achievements", "Logros del Randomizer" },
 +};
@@ -6029,3 +6025,46 @@ index d1702a54..3082eee9 100644
                                          sLureCaughtWith = sLureEquipped;
                                          this->fishLength = lengthTemp;
                                          this->isLoach = loachTemp;
+diff --git a/soh/src/overlays/gamestates/ovl_file_choose/z_file_choose.c b/soh/src/overlays/gamestates/ovl_file_choose/z_file_choose.c
+index 7149b09b..94fdf58a 100644
+--- a/soh/src/overlays/gamestates/ovl_file_choose/z_file_choose.c
++++ b/soh/src/overlays/gamestates/ovl_file_choose/z_file_choose.c
+@@ -18,6 +18,7 @@
+ #include "soh/Enhancements/boss-rush/BossRush.h"
+ #include "soh/Enhancements/speedrun/Speedrun.h"
+ #include "soh/Enhancements/FileSelectEnhancements.h"
++#include "soh/Enhancements/Achievements/AchievementsNotify.h" // run #32: slot tint (SlotColor)
+ #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
+ #include <assert.h>
+ #include "z64save.h"
+@@ -2956,6 +2957,30 @@ void FileChoose_Main(GameState* thisx) {
+         sWindowContentColors[0][2] = 255;
+     }
+ 
++    // Run #32 (Logros): tint the file-select window with the slot colour
++    // (current rank colour; free gold/custom colour at 1000 pts). The
++    // window is drawn with MODULATEIA_PRIM (FileChoose_ConfigModeDraw),
++    // so the prim colour multiplies the window texture — same pattern as
++    // the golden title logo (z_en_mag.c). SlotColor() is white when the
++    // Slot reward is off, so the multiply leaves the vanilla look
++    // unchanged. The inactive slot contents share the window base colour,
++    // so they are tinted the same way; the cursor highlight and the
++    // active-slot grey stay as they are (the highlight must stay bright
++    // to work as a cursor). Applied here, where windowColor is set every
++    // frame, so all ten prim-colour sites that read it are tinted at once.
++    {
++        const unsigned int slotRGB = Achievements_GetSlotColorRGB();
++        const int slotR = (slotRGB >> 16) & 0xFF;
++        const int slotG = (slotRGB >> 8) & 0xFF;
++        const int slotB = slotRGB & 0xFF;
++        this->windowColor[0] = this->windowColor[0] * slotR / 255;
++        this->windowColor[1] = this->windowColor[1] * slotG / 255;
++        this->windowColor[2] = this->windowColor[2] * slotB / 255;
++        sWindowContentColors[0][0] = sWindowContentColors[0][0] * slotR / 255;
++        sWindowContentColors[0][1] = sWindowContentColors[0][1] * slotG / 255;
++        sWindowContentColors[0][2] = sWindowContentColors[0][2] * slotB / 255;
++    }
++
+     OPEN_DISPS(this->state.gfxCtx);
+ 
+     this->n64ddFlag = 0;
