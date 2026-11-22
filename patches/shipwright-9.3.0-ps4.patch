@@ -119,10 +119,10 @@ index f356d214..dddd2494 100644
  
 diff --git a/soh/soh/Enhancements/Achievements/Achievements.cpp b/soh/soh/Enhancements/Achievements/Achievements.cpp
 new file mode 100644
-index 00000000..a103e72e
+index 00000000..f6b4e2f7
 --- /dev/null
 +++ b/soh/soh/Enhancements/Achievements/Achievements.cpp
-@@ -0,0 +1,3016 @@
+@@ -0,0 +1,3022 @@
 +#include "Achievements.h"
 +#include "AchievementsNotify.h"
 +
@@ -198,14 +198,20 @@ index 00000000..a103e72e
 +// ---------------------------------------------------------------------------
 +// Icons (OTR texture paths, verified against
 +// soh/assets/textures/icon_item_24_static/ and the Randomizer hash table).
-+// Run #30: 86 achievements carry a game icon (61 distinct ICON_*
-+// constants, 8 pre-existing + 53 added here); the other 27 keep nullptr
-+// — their pixel-art icons live in files/logros-iconos/ and are NOT
-+// embedded yet (see run30-research-textures.md). The 2 constants
-+// ICON_BOTTLE_FAIRY and ICON_DINS_FIRE from ICONOS.md are deliberately
-+// NOT added: no achievement uses them since the 2026-11-17 reassignments.
++// Run #30: 86 achievements carried a game icon (61 distinct ICON_*
++// constants, 8 pre-existing + 53 added here); the other 27 kept nullptr.
++// Run #33 ampliada: 90 achievements carry a game icon (59 distinct ICON_*
++// constants — 4 added here: ICON_DEKU_STICK, ICON_DINS_FIRE,
++// ICON_FARORES_WIND, ICON_TUNIC_ZORA — and 6 orphaned by the
++// reassignments removed: ICON_ARROW_FIRE, ICON_BOTTLE_POE, ICON_MASK_GERUDO,
++// ICON_MASK_KEATON, ICON_MASK_SPOOKY, ICON_POACHERS_SAW); the other 23
++// carry pixel-art icons as "textures/icon_achievements/*.png" paths,
++// injected into soh.o2r by scripts/inject-icons-soh-o2r.py and loaded
++// by the .png branch of RegisterAchievementIcons(). No achievement keeps
++// nullptr anymore. ICON_BOTTLE_FAIRY from ICONOS.md is still deliberately
++// NOT added: no achievement uses it.
 +// At boot, RegisterAchievementIcons() (ImGuiUtils.cpp) preloads every
-+// non-null icon under its own __OTR__ path as the cache key, so the
++// non-null icon under its own path as the cache key, so the
 +// toast (Notification.cpp) and the Logros menu find them via
 +// GetTextureByName(def->icon).
 +// ---------------------------------------------------------------------------
@@ -225,7 +231,6 @@ index 00000000..a103e72e
 +static const char* ICON_MEDALLION_SHADOW =
 +    "__OTR__textures/icon_item_24_static/gQuestIconMedallionShadowTex";
 +static const char* ICON_ADULTS_WALLET = "__OTR__textures/icon_item_static/gItemIconAdultsWalletTex";
-+static const char* ICON_ARROW_FIRE = "__OTR__textures/icon_item_static/gItemIconArrowFireTex";
 +static const char* ICON_ARROW_ICE = "__OTR__textures/icon_item_static/gItemIconArrowIceTex";
 +static const char* ICON_BOMB = "__OTR__textures/icon_item_static/gItemIconBombTex";
 +static const char* ICON_BOMBCHU = "__OTR__textures/icon_item_static/gItemIconBombchuTex";
@@ -235,12 +240,14 @@ index 00000000..a103e72e
 +static const char* ICON_BOTTLE_BIG_POE = "__OTR__textures/icon_item_static/gItemIconBottleBigPoeTex";
 +static const char* ICON_BOTTLE_FISH = "__OTR__textures/icon_item_static/gItemIconBottleFishTex";
 +static const char* ICON_BOTTLE_MILK_FULL = "__OTR__textures/icon_item_static/gItemIconBottleMilkFullTex";
-+static const char* ICON_BOTTLE_POE = "__OTR__textures/icon_item_static/gItemIconBottlePoeTex";
 +static const char* ICON_BOW = "__OTR__textures/icon_item_static/gItemIconBowTex";
 +static const char* ICON_BOW_FIRE = "__OTR__textures/icon_item_static/gItemIconBowFireTex";
 +static const char* ICON_CHICKEN = "__OTR__textures/icon_item_static/gItemIconChickenTex";
 +static const char* ICON_DEKU_NUT = "__OTR__textures/icon_item_static/gItemIconDekuNutTex";
++static const char* ICON_DEKU_STICK = "__OTR__textures/icon_item_static/gItemIconDekuStickTex";
++static const char* ICON_DINS_FIRE = "__OTR__textures/icon_item_static/gItemIconDinsFireTex";
 +static const char* ICON_DUNGEON_MAP = "__OTR__textures/icon_item_24_static/gQuestIconDungeonMapTex";
++static const char* ICON_FARORES_WIND = "__OTR__textures/icon_item_static/gItemIconFaroresWindTex";
 +static const char* ICON_FISHING_POLE = "__OTR__textures/icon_item_static/gItemIconFishingPoleTex";
 +static const char* ICON_GERUDOS_CARD = "__OTR__textures/icon_item_24_static/gQuestIconGerudosCardTex";
 +static const char* ICON_GOLDEN_GAUNTLETS = "__OTR__textures/icon_item_static/gItemIconGoldenGauntletsTex";
@@ -252,16 +259,12 @@ index 00000000..a103e72e
 +static const char* ICON_LENS_OF_TRUTH = "__OTR__textures/icon_item_static/gItemIconLensOfTruthTex";
 +static const char* ICON_MAGIC_BEAN = "__OTR__textures/icon_item_static/gItemIconMagicBeanTex";
 +static const char* ICON_MASK_BUNNY_HOOD = "__OTR__textures/icon_item_static/gItemIconMaskBunnyHoodTex";
-+static const char* ICON_MASK_GERUDO = "__OTR__textures/icon_item_static/gItemIconMaskGerudoTex";
-+static const char* ICON_MASK_KEATON = "__OTR__textures/icon_item_static/gItemIconMaskKeatonTex";
 +static const char* ICON_MASK_SKULL = "__OTR__textures/icon_item_static/gItemIconMaskSkullTex";
-+static const char* ICON_MASK_SPOOKY = "__OTR__textures/icon_item_static/gItemIconMaskSpookyTex";
 +static const char* ICON_MASK_TRUTH = "__OTR__textures/icon_item_static/gItemIconMaskTruthTex";
 +static const char* ICON_MEDALLION_LIGHT = "__OTR__textures/icon_item_24_static/gQuestIconMedallionLightTex";
 +static const char* ICON_NAYRUS_LOVE = "__OTR__textures/icon_item_static/gItemIconNayrusLoveTex";
 +static const char* ICON_OCARINA_FAIRY = "__OTR__textures/icon_item_static/gItemIconOcarinaFairyTex";
 +static const char* ICON_OCARINA_OF_TIME = "__OTR__textures/icon_item_static/gItemIconOcarinaOfTimeTex";
-+static const char* ICON_POACHERS_SAW = "__OTR__textures/icon_item_static/gItemIconPoachersSawTex";
 +static const char* ICON_POCKET_CUCCO = "__OTR__textures/icon_item_static/gItemIconPocketCuccoTex";
 +static const char* ICON_SCALE_GOLDEN = "__OTR__textures/icon_item_static/gItemIconScaleGoldenTex";
 +static const char* ICON_SCALE_SILVER = "__OTR__textures/icon_item_static/gItemIconScaleSilverTex";
@@ -276,20 +279,23 @@ index 00000000..a103e72e
 +static const char* ICON_SWORD_KOKIRI = "__OTR__textures/icon_item_static/gItemIconSwordKokiriTex";
 +static const char* ICON_SWORD_MASTER = "__OTR__textures/icon_item_static/gItemIconSwordMasterTex";
 +static const char* ICON_TUNIC_GORON = "__OTR__textures/icon_item_static/gItemIconTunicGoronTex";
++static const char* ICON_TUNIC_ZORA = "__OTR__textures/icon_item_static/gItemIconTunicZoraTex";
 +static const char* ICON_ZELDAS_LETTER = "__OTR__textures/icon_item_static/gItemIconZeldasLetterTex";
 +
 +// ---------------------------------------------------------------------------
 +// Registry: all 113 achievements.
 +// Vanilla ids are the RetroAchievements numbers (the 7 cuts approved by Lux
 +// leave gaps: 41, 47, 59, 82, 84, 92, 100). Randomizer ids are 1000 + n.
-+// "implemented" is true for the 98 achievements with verified detection
-+// (phase 1: 13 progression; run #20: 32 DIRECTO + 23 DIRECTO* + 13 easy
-+// Randomizer; run #23: 15 HOOK — 13 boss-fight + #35/#38/#44/#90 — plus
-+// #26 redefined as "without falling" and #1023, the 20-bribe Randomizer
-+// pair of #35). The rest show as locked in the Logros menu until a later
-+// phase wires them: #46 (HOOK, pending — see hook-run23-progress.md), the
-+// 5 DIFÍCIL (#1, #6, #13, #95, #98) and the 9 harder Randomizer (1001,
-+// 1005, 1007, 1009, 1011, 1012, 1013, 1021, 1022).
++// All 113 achievements are implemented (113/113, 1005 pts).
++// Detection history: phase 1: 13 progression; run #20: 32 DIRECTO + 23 DIRECTO*
++// + 13 easy Randomizer; run #23: 15 HOOK — 13 boss-fight + #35/#38/#44/#90 —
++// plus #26 redefined as "without falling" and #1023, the 20-bribe Randomizer
++// pair of #35; run #29: 5 DIFÍCIL (#1, #6, #13, #95, #98) + 9 harder
++// Randomizer (1001, 1005, 1007, 1009, 1011, 1012, 1013, 1021, 1022);
++// run #33: #46 (Goron boulder-room chest) + #94 (Dodgeball).
++// Run #33 ampliada (antes «run #34», plegada por decisión de Lux 2026-11-22):
++// 37 descriptions corrected to the RA text + 17 game icons
++// reassigned to the real condition + 23 pixel-art icons loaded from soh.o2r.
 +// ---------------------------------------------------------------------------
 +static const std::vector<Def> kDefs = {
 +    // ---- Vanilla (90, 625 pts) ----
@@ -314,7 +320,7 @@ index 00000000..a103e72e
 +      "Recibe la Piedra Espiritual del Fuego.", 5, Category::Vanilla, Type::Progression, true,
 +      ICON_GORON_RUBY, true },
 +    { 8, "Rolling Thunder", "Trueno rodante", "Defeat Barinade without getting hit.",
-+      "Vence a Barinade sin recibir daño.", 10, Category::Vanilla, Type::Missable, false, nullptr,
++      "Vence a Barinade sin recibir daño.", 10, Category::Vanilla, Type::Missable, false, "textures/icon_achievements/008-barinade.png",
 +      true },
 +    { 9, "Wedding Band", "Anillo de bodas", "Receive the Spiritual Stone of Water.",
 +      "Recibe la Piedra Espiritual del Agua.", 5, Category::Vanilla, Type::Progression, true,
@@ -325,11 +331,11 @@ index 00000000..a103e72e
 +    { 11, "Hero of Time", "Héroe del Tiempo", "Pull the Master Sword from its pedestal.",
 +      "Saca la Espada Maestra de su pedestal.", 5, Category::Vanilla, Type::Progression, true,
 +      ICON_SWORD_MASTER, true },
-+    { 12, "The Great Escape", "La gran escapada", "Escape Hyrule Castle with Zelda.",
-+      "Escapa del castillo de Hyrule con Zelda.", 5, Category::Vanilla, Type::None, false, nullptr,
++    { 12, "The Great Escape", "La gran escapada", "Ride Epona on Hyrule Field.",
++      "Monta a Epona en la Pradera de Hyrule.", 5, Category::Vanilla, Type::None, false, "textures/icon_achievements/012-link-epona.png",
 +      true },
 +    { 13, "Drunken Master", "Maestro borracho", "Lower Phantom Ganon to 1 HP by using only the Bow and Bottles.",
-+      "Baja a Ganon Fantasma a 1 HP usando solo el arco y las botellas.", 10, Category::Vanilla, Type::Missable, false, ICON_CHICKEN,
++      "Baja a Ganon Fantasma a 1 HP usando solo el arco y las botellas.", 10, Category::Vanilla, Type::Missable, false, ICON_BOW,
 +      true },
 +    { 14, "Awakening", "Despertar", "Awaken the Forest Sage.",
 +      "Despierta a la Sabia del Bosque.", 5, Category::Vanilla, Type::Progression, true,
@@ -340,14 +346,14 @@ index 00000000..a103e72e
 +      "Despierta al Sabio del Fuego.", 5, Category::Vanilla, Type::Progression, true,
 +      ICON_MEDALLION_FIRE, true },
 +    { 17, "Bring Me to the Bottom of the Oceans", "Llévame al fondo del océano",
-+      "Sink to the bottom of Lake Hylia.", "Húndete hasta el fondo del lago Hylia.", 5,
++      "Obtain the Iron Boots.", "Consigue las Botas de Hierro.", 5,
 +      Category::Vanilla, Type::None, false, ICON_BOOTS_IRON, true },
-+    { 18, "A Breath of Fresh Air", "Un soplo de aire fresco", "Get some air after diving.",
-+      "Respira después de bucear.", 5, Category::Vanilla, Type::None, false, ICON_SCALE_SILVER, true },
++    { 18, "A Breath of Fresh Air", "Un soplo de aire fresco", "Obtain a Zora Tunic.",
++      "Consigue la Túnica Zora.", 5, Category::Vanilla, Type::None, false, ICON_TUNIC_ZORA, true },
 +    { 19, "Day of the Tentacles", "El día de los tentáculos",
 +      "Defeat Morpha without falling into the water or getting captured by its tentacle.",
 +      "Vence a Morpha sin caer al agua ni que te atrape un tentáculo.", 10, Category::Vanilla, Type::Missable,
-+      false, nullptr, true },
++      false, "textures/icon_achievements/019-096-tentacle.png", true },
 +    { 20, "Bride to Be", "Futura esposa", "Awaken the Water Sage.",
 +      "Despierta a la Sabia del Agua.", 5, Category::Vanilla, Type::Progression, true,
 +      ICON_MEDALLION_WATER, true },
@@ -357,23 +363,23 @@ index 00000000..a103e72e
 +    { 22, "The Shadow of the Hylians", "La sombra de los hylianos", "Awaken the Shadow Sage.",
 +      "Despierta al Sabio de las Sombras.", 5, Category::Vanilla, Type::Progression, true,
 +      ICON_MEDALLION_SHADOW, true },
-+    { 23, "Gerudo's Fan Club", "Club de fans gerudo", "Get caught by a Gerudo guard.",
-+      "Que te atrape una guardia Gerudo.", 5, Category::Vanilla, Type::None, false, ICON_MASK_GERUDO, true },
-+    { 24, "A Horrible Face", "Una cara horrible", "Get a horrible face in the Gerudo Fortress.",
-+      "Que te pongan una cara horrible en la Fortaleza Gerudo.", 5, Category::Vanilla,
-+      Type::Missable, false, ICON_MASK_SPOOKY, true },
++    { 23, "Gerudo's Fan Club", "Club de fans gerudo", "Obtain the Gerudo's Membership Card.",
++      "Consigue la Tarjeta de Miembro Gerudo.", 5, Category::Vanilla, Type::None, false, ICON_GERUDOS_CARD, true },
++    { 24, "A Horrible Face", "Una cara horrible", "Obtain the Deku Nuts upgrade from the Deku Scrub Brothers in the Lost Woods.",
++      "Consigue la mejora de nueces Deku de los hermanos scrub Deku en el Bosque Perdido.", 5, Category::Vanilla,
++      Type::Missable, false, ICON_DEKU_NUT, true },
 +    { 25, "Infamous Silver Gauntlets", "Los infames guanteletes de plata",
 +      "Obtain the Silver Gauntlets.", "Consigue los Guanteletes de Plata.", 5, Category::Vanilla,
 +      Type::None, false, ICON_SILVER_GAUNTLETS, true },
 +    { 26, "Twins of Evil", "Gemelas del mal", "Defeat the Twinrova Sisters without falling from the platform.",
 +      "Vence a las hermanas Twinrova sin caer de la plataforma.", 10, Category::Vanilla, Type::Missable, false,
-+      nullptr, true },
++      "textures/icon_achievements/026-twinrova.png", true },
 +    { 27, "Brainwashed", "Lavado de cerebro", "Awaken the Spirit Sage.",
 +      "Despierta a la Sabia del Espíritu.", 5, Category::Vanilla, Type::Progression, true,
 +      ICON_MEDALLION_SPIRIT, true },
-+    { 28, "To the Rescue", "Al rescate", "Save a Carpenter from the Gerudo Fortress.",
-+      "Rescata a un carpintero de la Fortaleza Gerudo.", 5, Category::Vanilla, Type::None, false,
-+      ICON_POACHERS_SAW, true },
++    { 28, "To the Rescue", "Al rescate", "Meet Princess Zelda one last time before the final showdown.",
++      "Encuéntrate con la Princesa Zelda una última vez antes del enfrentamiento final.", 5, Category::Vanilla, Type::None, false,
++      ICON_ZELDAS_LETTER, true },
 +    { 29, "King of Thieves", "Rey de los ladrones", "Defeat Ganondorf without falling or climbing down the platform and without using Fairies.",
 +      "Vence a Ganondorf sin caer ni bajar de la plataforma y sin usar hadas.", 10, Category::Vanilla, Type::None, false,
 +      ICON_GERUDOS_CARD, true },
@@ -382,100 +388,100 @@ index 00000000..a103e72e
 +      true },
 +    { 31, "Home Sweet Home", "Hogar, dulce hogar", "Banish Ganon to the void of the Evil Realm.",
 +      "Destierra a Ganon al vacío del Reino del Mal.", 25, Category::Vanilla, Type::WinCondition,
-+      true, nullptr, true },
-+    { 33, "Sniper Fury", "Furia de francotirador", "Hit 10 enemies with the bow in a row.",
-+      "Golpea a 10 enemigos seguidos con el arco.", 5, Category::Vanilla, Type::None, false,
++      true, "textures/icon_achievements/031-1010-1018-triforce.png", true },
++    { 33, "Sniper Fury", "Furia de francotirador", "Obtain a reward from the Shooting Gallery as Young Link.",
++      "Consigue una recompensa en la Galería de Tiro como Link niño.", 5, Category::Vanilla, Type::None, false,
 +      ICON_BOW, true },
-+    { 34, "Who Let the Dogs Out", "¿Quién soltó a los perros?", "Get chased by a dog.",
-+      "Que te persiga un perro.", 5, Category::Vanilla, Type::None, false, nullptr, true },
++    { 34, "Who Let the Dogs Out", "¿Quién soltó a los perros?", "Help a lady locate her lost puppy.",
++      "Ayuda a una señora a encontrar a su perrito perdido.", 5, Category::Vanilla, Type::None, false, "textures/icon_achievements/034-081-dog.png", true },
 +    { 35, "Money Solves Everything", "El dinero lo resuelve todo",
 +      "Bribe the guard in front of the gate to gain entry to the courtyard.", "Soborna al guardia de la puerta para entrar al patio.", 5,
 +      Category::Vanilla, Type::Missable, false, ICON_ADULTS_WALLET, true },
-+    { 36, "Troublemaker", "Alborotador", "Break 10 pots in a row.",
-+      "Rompe 10 jarrones seguidos.", 5, Category::Vanilla, Type::Missable, false, nullptr, true },
-+    { 37, "Super Cucco Catching", "Súper atrapa-cucco", "Catch all the Cuccos in Kakariko.",
-+      "Atrapa a todos los Cuccos de Kakariko.", 5, Category::Vanilla, Type::None, false, ICON_CHICKEN,
++    { 36, "Troublemaker", "Alborotador", "Anger a guard inside of the castle.",
++      "Haz enfadar a un guardia dentro del castillo.", 5, Category::Vanilla, Type::Missable, false, "textures/icon_achievements/036-angry-guard.png", true },
++    { 37, "Super Cucco Catching", "Súper atrapa-cucco", "Obtain a reward from the Lon Lon Ranch minigame.",
++      "Consigue una recompensa en el minijuego del Rancho Lon Lon.", 5, Category::Vanilla, Type::None, false, ICON_CHICKEN,
 +      true },
 +    { 38, "You Make Me Feel So Good", "Me haces sentir tan bien",
 +      "Obtain some nutritious milk from a healthy cow.", "Consigue leche nutritiva de una vaca sana.", 5,
 +      Category::Vanilla, Type::None, false, ICON_BOTTLE_MILK_FULL, true },
-+    { 39, "Bullseye!!", "¡En el blanco!", "Hit the bullseye at the shooting gallery.",
-+      "Da en el blanco en la galería de tiro.", 5, Category::Vanilla, Type::None, false, ICON_SLINGSHOT,
++    { 39, "Bullseye!!", "¡En el blanco!", "Obtain the Bullet Bag upgrade in the Lost Woods.",
++      "Consigue la mejora de la bolsa de balas en el Bosque Perdido.", 5, Category::Vanilla, Type::None, false, ICON_SLINGSHOT,
 +      true },
-+    { 40, "You Can Be a Star", "Puedes ser una estrella", "Get 1000 points at the shooting gallery.",
-+      "Saca 1000 puntos en la galería de tiro.", 5, Category::Vanilla, Type::None, false, ICON_BOW,
++    { 40, "You Can Be a Star", "Puedes ser una estrella", "Obtain the final reward from the Ocarina Playing minigame in the Lost Woods.",
++      "Consigue la recompensa final del minijuego de la ocarina en el Bosque Perdido.", 5, Category::Vanilla, Type::None, false, ICON_SONG_NOTE,
 +      true },
-+    { 42, "Shield Raider", "Ladrón de escudos", "Steal a shield with a Like Like.",
-+      "Que un Like Like te robe el escudo.", 5, Category::Vanilla, Type::Missable, false, ICON_SHIELD_HYLIAN,
++    { 42, "Shield Raider", "Ladrón de escudos", "Obtain the Hylian Shield for free instead of buying it.",
++      "Consigue el Escudo Hyliano gratis en vez de comprarlo.", 5, Category::Vanilla, Type::Missable, false, ICON_SHIELD_HYLIAN,
 +      true },
-+    { 43, "Catch Me If You Can", "Atrápame si puedes", "Catch the running man.",
-+      "Atrapa al hombre que corre.", 5, Category::Vanilla, Type::None, false, ICON_MASK_BUNNY_HOOD, true },
++    { 43, "Catch Me If You Can", "Atrápame si puedes", "Obtain a reward from Anju for catching her cuccos in Kakariko Village.",
++      "Consigue una recompensa de Anju por atrapar sus cuccos en la Aldea Kakariko.", 5, Category::Vanilla, Type::None, false, ICON_CHICKEN, true },
 +    { 44, "Cuccos' Revenge", "La venganza de los cuccos", "Feel the wrath of the cuccos in Kakariko Village.",
 +      "Siente la ira de los cuccos en Kakariko.", 5, Category::Vanilla, Type::None, false, ICON_CHICKEN,
 +      true },
 +    { 45, "Roll Roll and Away", "Rueda, rueda y vete", "Obtain the Bomb Bag upgrade in Goron City.",
-+      "Consigue la mejora de la bolsa de bombas en Goron City.", 5, Category::Vanilla, Type::None, false, nullptr, true },
++      "Consigue la mejora de la bolsa de bombas en Goron City.", 5, Category::Vanilla, Type::None, false, "textures/icon_achievements/008-045-rolling-link.png", true },
 +    { 46, "Walking on a Tightrope", "Caminando por la cuerda floja",
 +      "Open any chest in Goron City's boulder room without destroying the entrance blockade.",
 +      "Abre un cofre en la sala de rocas de la Ciudad Goron sin destruir el bloqueo de la entrada.",
-+      5, Category::Vanilla, Type::Missable, false, nullptr, true },
++      5, Category::Vanilla, Type::Missable, false, "textures/icon_achievements/046-boulder-chest.png", true },
 +    { 48, "Bombchu Bowling Star", "Estrella del bowling bombchu",
-+      "Get a perfect score at Bombchu Bowling.", "Saca la puntuación perfecta en el bowling bombchu.",
++      "Obtain the Bomb Bag upgrade at the Bombchu Bowling Alley.", "Consigue la mejora de la bolsa de bombas en la Bolera Bombchu.",
 +      5, Category::Vanilla, Type::None, false, ICON_BOMBCHU, true },
-+    { 49, "Mouse Ka-Boom", "Mouse Ka-Boom", "Blow up a mouse with a bomb.",
-+      "Explota un ratón con una bomba.", 5, Category::Vanilla, Type::None, false, nullptr, true },
-+    { 50, "On Fire", "En llamas", "Set yourself on fire.",
-+      "Préndete fuego.", 5, Category::Vanilla, Type::None, false, ICON_ARROW_FIRE, true },
++    { 49, "Mouse Ka-Boom", "Mouse Ka-Boom", "Obtain some Bombchus.",
++      "Consigue unos bombchus.", 5, Category::Vanilla, Type::None, false, ICON_BOMBCHU, true },
++    { 50, "On Fire", "En llamas", "Learn Din's Fire.",
++      "Aprende el Fuego de Din.", 5, Category::Vanilla, Type::None, false, ICON_DINS_FIRE, true },
 +    { 51, "Stocking Nuts", "Almacenando nueces", "Purchase a Deku Nuts upgrade in the Lost Woods.",
 +      "Compra una mejora de nueces Deku en el Bosque Perdido.", 5, Category::Vanilla, Type::Missable, false, ICON_DEKU_NUT, true },
-+    { 52, "Magic Beans", "Frijoles mágicos", "Plant all 10 Magic Beans.",
-+      "Planta los 10 frijoles mágicos.", 5, Category::Vanilla, Type::None, false, ICON_MAGIC_BEAN, true },
++    { 52, "Magic Beans", "Frijoles mágicos", "Obtain a Magic Bean.",
++      "Consigue una judía mágica.", 5, Category::Vanilla, Type::None, false, ICON_MAGIC_BEAN, true },
 +    { 53, "The Way the World Learns to Dive", "Como el mundo aprende a bucear",
 +      "Obtain the Silver Scale.", "Consigue la Escama de Plata.", 5, Category::Vanilla,
 +      Type::Progression, true, ICON_SCALE_SILVER, true },
-+    { 54, "Take Me Away", "Llévame lejos", "Get carried away by a bird.",
-+      "Que te lleve un pájaro.", 5, Category::Vanilla, Type::None, false, nullptr, true },
-+    { 56, "A Pretty Face", "Una cara bonita", "Get a pretty face in the Gerudo Fortress.",
-+      "Que te pongan una cara bonita en la Fortaleza Gerudo.", 5, Category::Vanilla, Type::None,
-+      false, ICON_MASK_KEATON, true },
-+    { 57, "Last Breath", "Último aliento", "Die in the Gerudo Training Ground.",
-+      "Muere en el campo de entrenamiento Gerudo.", 5, Category::Vanilla, Type::Missable, false,
++    { 54, "Take Me Away", "Llévame lejos", "Learn Farore's Wind.",
++      "Aprende el Viento de Farore.", 5, Category::Vanilla, Type::None, false, ICON_FARORES_WIND, true },
++    { 56, "A Pretty Face", "Una cara bonita", "Obtain the Deku Sticks upgrade from the Deku Scrub Brothers in the Lost Woods.",
++      "Consigue la mejora de palos Deku de los hermanos scrub Deku en el Bosque Perdido.", 5, Category::Vanilla, Type::None,
++      false, ICON_DEKU_STICK, true },
++    { 57, "Last Breath", "Último aliento", "Receive some news from a dying guard in his final moments.",
++      "Escucha las últimas palabras de un guardia moribundo.", 5, Category::Vanilla, Type::Missable, false,
 +      ICON_MASK_SKULL, true },
 +    { 58, "Happy Mask Salesman", "El vendedor de la Máscara Feliz",
 +      "Complete the Happy Mask trading quest.", "Completa la misión de las máscaras.", 5,
 +      Category::Vanilla, Type::None, false, ICON_MASK_TRUTH, true },
-+    { 60, "Hook Me Away", "Engánchame", "Use the Hookshot to cross a gap.",
-+      "Usa el gancho para cruzar un hueco.", 5, Category::Vanilla, Type::None, false, ICON_HOOKSHOT,
++    { 60, "Hook Me Away", "Engánchame", "Obtain the Hookshot.",
++      "Consigue el Gancho.", 5, Category::Vanilla, Type::None, false, ICON_HOOKSHOT,
 +      true },
-+    { 61, "Ghost Chaser", "Cazafantasmas", "Catch a Poe.",
-+      "Atrapa un Poe.", 5, Category::Vanilla, Type::None, false, ICON_BOTTLE_POE, true },
-+    { 62, "Jump Over", "Salta por encima", "Jump over an enemy.",
-+      "Salta por encima de un enemigo.", 5, Category::Vanilla, Type::None, false, ICON_BOOTS_KOKIRI, true },
++    { 61, "Ghost Chaser", "Cazafantasmas", "Complete Dampe's race in 1 minute or less.",
++      "Completa la carrera de Dampe en 1 minuto o menos.", 5, Category::Vanilla, Type::None, false, ICON_HEART_CONTAINER, true },
++    { 62, "Jump Over", "Salta por encima", "Complete the obstacle course at Lon Lon Ranch and obtain a reward.",
++      "Completa la pista de obstáculos del Rancho Lon Lon y consigue una recompensa.", 5, Category::Vanilla, Type::None, false, ICON_BOOTS_KOKIRI, true },
 +    { 63, "Pierre the Wanderer", "Pierre el vagabundo", "Find Pierre the Scarecrow.",
-+      "Encuentra a Pierre el Espantapájaros.", 5, Category::Vanilla, Type::None, false, nullptr,
++      "Encuentra a Pierre el Espantapájaros.", 5, Category::Vanilla, Type::None, false, "textures/icon_achievements/063-scarecrow.png",
 +      true },
 +    { 64, "Poe Collector", "Coleccionista de Poes", "Sell 10 Poes to the Poe Collector.",
 +      "Vende 10 Poes al coleccionista.", 10, Category::Vanilla, Type::None, false, ICON_BOTTLE_BIG_POE, true },
-+    { 65, "Drunkard", "Borracho", "Drink Lon Lon Milk.",
-+      "Bebe leche Lon Lon.", 5, Category::Vanilla, Type::None, false, ICON_BOTTLE_MILK_FULL, true },
-+    { 66, "Sniper Elite", "Francotirador de élite", "Hit 20 enemies with the bow in a row.",
-+      "Golpea a 20 enemigos seguidos con el arco.", 5, Category::Vanilla, Type::None, false,
++    { 65, "Drunkard", "Borracho", "Obtain all 4 Bottles.",
++      "Consigue las 4 botellas.", 5, Category::Vanilla, Type::None, false, ICON_BOTTLE_MILK_FULL, true },
++    { 66, "Sniper Elite", "Francotirador de élite", "Obtain a reward at the Shooting Gallery as Adult Link.",
++      "Consigue una recompensa en la Galería de Tiro como Link adulto.", 5, Category::Vanilla, Type::None, false,
 +      ICON_BOW, true },
 +    { 67, "Heat Resistant Tunic", "Túnica resistente al calor", "Obtain the Goron Tunic.",
 +      "Consigue la túnica Goron.", 5, Category::Vanilla, Type::None, false, ICON_TUNIC_GORON, true },
-+    { 68, "Kiss That Frog", "Besa a esa rana", "Kiss a frog.",
-+      "Besa a una rana.", 5, Category::Vanilla, Type::Missable, false, nullptr, true },
-+    { 69, "The Flaming Arrow", "La flecha flamante", "Shoot a Fire Arrow.",
-+      "Dispara una flecha de fuego.", 5, Category::Vanilla, Type::None, false, ICON_BOW_FIRE, true },
++    { 68, "Kiss That Frog", "Besa a esa rana", "Get a kiss from King Zora.",
++      "Recibe un beso del Rey Zora.", 5, Category::Vanilla, Type::Missable, false, "textures/icon_achievements/068-frog.png", true },
++    { 69, "The Flaming Arrow", "La flecha flamante", "Obtain the Fire Arrow.",
++      "Consigue la Flecha de Fuego.", 5, Category::Vanilla, Type::None, false, ICON_BOW_FIRE, true },
 +    { 70, "The Fabulous Froggish Tenors", "Los fabulosos tenores rana",
 +      "Get all 5 frogs to sing.", "Haz cantar a las 5 ranas.", 5, Category::Vanilla, Type::None,
 +      false, ICON_SONG_NOTE, true },
-+    { 71, "Seeing Is Believing", "Ver para creer", "See a ghost.",
-+      "Ve un fantasma.", 5, Category::Vanilla, Type::None, false, ICON_BOTTLE_POE, true },
++    { 71, "Seeing Is Believing", "Ver para creer", "Obtain the Lens of Truth.",
++      "Consigue la Lente de la Verdad.", 5, Category::Vanilla, Type::None, false, ICON_LENS_OF_TRUTH, true },
 +    { 73, "Biggoron's Sword", "La espada de Biggoron", "Obtain Biggoron's Sword.",
 +      "Consigue la espada de Biggoron.", 10, Category::Vanilla, Type::None, false, ICON_SWORD_BIGGORON, true },
-+    { 74, "Ultimate Horse Master", "Maestro supremo del caballo", "Win all horse races.",
-+      "Gana todas las carreras de caballos.", 10, Category::Vanilla, Type::None, false, nullptr,
++    { 74, "Ultimate Horse Master", "Maestro supremo del caballo", "Complete the Horseback Archery minigame and obtain the top reward.",
++      "Completa el minijuego de arquería a caballo y consigue el premio máximo.", 10, Category::Vanilla, Type::None, false, "textures/icon_achievements/074-horse-epona.png",
 +      true },
 +    { 75, "Graduate of Gerudo's Training Ground", "Graduado del campo de entrenamiento Gerudo",
 +      "Complete the Gerudo Training Ground.", "Completa el campo de entrenamiento Gerudo.", 5,
@@ -486,17 +492,17 @@ index 00000000..a103e72e
 +      "Toca las 12 canciones.", 5, Category::Vanilla, Type::None, false, ICON_OCARINA_FAIRY, true },
 +    { 78, "Plenty of Hearts", "Muchos corazones", "Have 20 hearts.",
 +      "Ten 20 corazones.", 10, Category::Vanilla, Type::Missable, false, ICON_HEART_CONTAINER, true },
-+    { 79, "Wind Runner", "Corredor del viento", "Use the Hover Boots to cross a gap.",
-+      "Usa las botas flotantes para cruzar un hueco.", 5, Category::Vanilla, Type::None, false,
++    { 79, "Wind Runner", "Corredor del viento", "Finish the Running Man challenge in less than 1:30.",
++      "Termina el reto del Hombre que Corre en menos de 1:30.", 5, Category::Vanilla, Type::None, false,
 +      ICON_BOOTS_HOVER, true },
-+    { 80, "The Rock", "La Roca", "Lift a big rock.",
-+      "Levanta una roca grande.", 5, Category::Vanilla, Type::None, false, ICON_GOLDEN_GAUNTLETS, true },
-+    { 81, "A Man's Best Friend", "El mejor amigo del hombre", "Get a dog to follow you.",
-+      "Que te siga un perro.", 5, Category::Vanilla, Type::None, false, nullptr, true },
-+    { 83, "A Woman's Best Friend", "La mejor amiga de la mujer", "Get a cat to follow you.",
-+      "Que te siga un gato.", 5, Category::Vanilla, Type::None, false, nullptr, true },
-+    { 85, "My Broken Heart", "Mi corazón roto", "Break a heart container.",
-+      "Rompe un contenedor de corazón.", 10, Category::Vanilla, Type::None, false, ICON_HEART_CONTAINER, true },
++    { 80, "The Rock", "La Roca", "Enhance your defensive power, reducing any damage received by half.",
++      "Aumenta tu defensa, reduciendo a la mitad el daño recibido.", 5, Category::Vanilla, Type::None, false, ICON_GOLDEN_GAUNTLETS, true },
++    { 81, "A Man's Best Friend", "El mejor amigo del hombre", "Collect 10 Gold Skulltulas and obtain your reward.",
++      "Junta 10 Skulltulas doradas y consigue tu recompensa.", 5, Category::Vanilla, Type::None, false, ICON_GOLD_SKULLTULA, true },
++    { 83, "A Woman's Best Friend", "La mejor amiga de la mujer", "Collect 30 Gold Skulltulas and obtain your reward.",
++      "Junta 30 Skulltulas doradas y consigue tu recompensa.", 5, Category::Vanilla, Type::None, false, ICON_GOLD_SKULLTULA, true },
++    { 85, "My Broken Heart", "Mi corazón roto", "Collect 50 Gold Skulltulas and obtain your reward.",
++      "Junta 50 Skulltulas doradas y consigue tu recompensa.", 10, Category::Vanilla, Type::None, false, ICON_GOLD_SKULLTULA, true },
 +    { 86, "Family Reunion", "Reunión familiar", "Find all 100 Gold Skulltulas in one save.",
 +      "Encuentra las 100 Skulltulas doradas en una partida.", 25, Category::Vanilla, Type::None,
 +      false, ICON_GOLD_SKULLTULA, true },
@@ -504,15 +510,15 @@ index 00000000..a103e72e
 +      "Pesca un pez.", 5, Category::Vanilla, Type::None, false, ICON_FISHING_POLE, true },
 +    { 88, "Expert Angler", "Pescador experto", "Catch a big fish.",
 +      "Pesca un pez grande.", 5, Category::Vanilla, Type::None, false, ICON_BOTTLE_FISH, true },
-+    { 89, "Mischievous Hero", "Héroe travieso", "Prank a guard.",
-+      "Hazle una broma a un guardia.", 5, Category::Vanilla, Type::None, false, ICON_SHIELD_HYLIAN, true },
++    { 89, "Mischievous Hero", "Héroe travieso", "Have the pond owner lose his hat permanently.",
++      "Haz que el dueño del estanque pierda su sombrero para siempre.", 5, Category::Vanilla, Type::None, false, ICON_FISHING_POLE, true },
 +    { 90, "Accomplished Angler", "Pescador consumado", "Catch the rare Hyrule Loach.",
 +      "Pesca la rara locha de Hyrule.", 10, Category::Vanilla, Type::None, false, ICON_SCALE_GOLDEN, true },
-+    { 91, "Cartographer", "Cartógrafo", "Get all dungeon maps.",
-+      "Consigue todos los mapas de las mazmorras.", 10, Category::Vanilla, Type::Missable, false,
++    { 91, "Cartographer", "Cartógrafo", "Complete the game with every Map, Compass, and Boss Key from all dungeons.",
++      "Completa el juego con todos los mapas, brújulas y llaves de jefe de todas las mazmorras.", 10, Category::Vanilla, Type::Missable, false,
 +      ICON_DUNGEON_MAP, true },
 +    { 93, "Race Against the Clock", "Carrera contra el reloj", "Defeat Barinade in less than 1:51 with 3 hearts only.",
-+      "Vence a Barinade en menos de 1:51 con solo 3 corazones.", 10, Category::Vanilla, Type::Missable, false, nullptr, true },
++      "Vence a Barinade en menos de 1:51 con solo 3 corazones.", 10, Category::Vanilla, Type::Missable, false, "textures/icon_achievements/093-clock.png", true },
 +    { 94, "Dodgeball", "Balón prisionero", "Defeat Phantom Ganon without healing and with 3 hearts only.",
 +      "Vence a Ganon Fantasma sin curarte y con solo 3 corazones.", 10, Category::Vanilla, Type::Missable, false, ICON_SHIELD_MIRROR, true },
 +    { 95, "Whac-A-Mole", "Golpea al topo", "Defeat Volvagia using only the Megaton Hammer and without healing with 3 hearts only.",
@@ -520,19 +526,19 @@ index 00000000..a103e72e
 +      false, ICON_HAMMER, true },
 +    { 96, "Tentacles of the Deep", "Tentáculos de lo profundo",
 +      "Defeat Morpha without falling into water or taking damage with 3 hearts only.", "Vence a Morpha sin caer al agua ni recibir daño, con solo 3 corazones.", 10,
-+      Category::Vanilla, Type::Missable, false, nullptr, true },
++      Category::Vanilla, Type::Missable, false, "textures/icon_achievements/019-096-tentacle.png", true },
 +    { 97, "Invisible Stalker", "Acechador invisible", "Defeat Bongo Bongo without using the Lens of Truth and without healing with 3 hearts only.",
 +      "Vence a Bongo Bongo sin usar la Lente de la Verdad ni curarte, con solo 3 corazones.", 10, Category::Vanilla, Type::Missable, false, ICON_LENS_OF_TRUTH,
 +      true },
 +    { 98, "Double Trouble", "Doble problema", "Defeat the Twinrova Sisters using only the Master Sword and Mirror Shield without using Fairies and with 3 hearts only.",
-+      "Vence a las hermanas Twinrova usando solo la Espada Maestra y el Escudo Espejo, sin usar hadas y con solo 3 corazones.", 10, Category::Vanilla, Type::Missable, false, nullptr, true },
++      "Vence a las hermanas Twinrova usando solo la Espada Maestra y el Escudo Espejo, sin usar hadas y con solo 3 corazones.", 10, Category::Vanilla, Type::Missable, false, "textures/icon_achievements/098-two-skulls.png", true },
 +    { 99, "Dark Lord", "Señor oscuro", "Defeat Ganon without getting hit and with 3 hearts only.",
-+      "Vence a Ganon sin recibir daño y con solo 3 corazones.", 25, Category::Vanilla, Type::Missable, false, nullptr,
++      "Vence a Ganon sin recibir daño y con solo 3 corazones.", 25, Category::Vanilla, Type::Missable, false, "textures/icon_achievements/099-ganon-helm.png",
 +      true },
 +    // ---- Randomizer (23, 380 pts) ----
 +    { 1001, "Not Vanilla Anymore", "No más vainilla", "Play with at least one .o2r mod active.",
 +      "Juega con al menos un mod (.o2r) activo.", 5, Category::Randomizer, Type::None, false,
-+      nullptr, true },
++      "textures/icon_achievements/1001-puzzle-piece.png", true },
 +    { 1002, "Seed Beater", "Comedor de semillas", "Beat Ganon in a Randomizer seed.",
 +      "Derrota a Ganon en una seed del Randomizer.", 25, Category::Randomizer, Type::None, false,
 +      ICON_MAGIC_BEAN, true },
@@ -557,14 +563,14 @@ index 00000000..a103e72e
 +      "Derrota a Ganon con el daño aumentado (x2 o más).", 10, Category::Randomizer, Type::None,
 +      false, ICON_SWORD_BIGGORON, true },
 +    { 1009, "Boss Rush", "Boss Rush", "Complete the Boss Rush.",
-+      "Completa el Boss Rush.", 25, Category::Randomizer, Type::None, false, nullptr, true },
++      "Completa el Boss Rush.", 25, Category::Randomizer, Type::None, false, "textures/icon_achievements/1009-1021-boss-skull.png", true },
 +    { 1010, "Wisdom, Power and Courage", "Sabiduría, poder y valor",
 +      "Win a seed with the Triforce Hunt win condition.",
 +      "Gana una seed con la condición de victoria Caza de la Trifuerza.", 25,
-+      Category::Randomizer, Type::None, false, nullptr, true },
++      Category::Randomizer, Type::None, false, "textures/icon_achievements/031-1010-1018-triforce.png", true },
 +    { 1011, "Praise the Sun", "Praise the Sun", "Beat a seed without dying once.",
 +      "Pásate una seed sin morir ni una vez.", 25, Category::Randomizer, Type::None, false,
-+      nullptr, true },
++      "textures/icon_achievements/1011-sun.png", true },
 +    { 1012, "Gotta Go Fast", "¡Hay que ir rápido!", "Beat a seed in under 5 hours.",
 +      "Pásate una seed en menos de 5 horas.", 25, Category::Randomizer, Type::None, false,
 +      ICON_MASK_BUNNY_HOOD, true },
@@ -587,16 +593,16 @@ index 00000000..a103e72e
 +    { 1018, "All Dungeon Rewards", "Todas las recompensas de mazmorra",
 +      "Get all 6 medallions and 3 Spiritual Stones in a seed.",
 +      "Consigue los 6 medallones y las 3 piedras en una seed.", 25, Category::Randomizer,
-+      Type::None, false, nullptr, true },
++      Type::None, false, "textures/icon_achievements/031-1010-1018-triforce.png", true },
 +    { 1019, "All Masks", "Todas las máscaras", "Get every mask in a seed.",
 +      "Consigue todas las máscaras en una seed.", 25, Category::Randomizer, Type::None, false,
 +      ICON_MASK_TRUTH, true },
 +    { 1020, "Heartless", "Heartless", "Beat a seed with 3 hearts, no containers or pieces.",
 +      "Pásate una seed con 3 corazones, sin contenedores ni piezas.", 25, Category::Randomizer,
-+      Type::None, false, nullptr, true },
++      Type::None, false, "textures/icon_achievements/1020-three-hearts.png", true },
 +    { 1021, "Flawless Boss Rush", "Boss Rush sin daño", "Complete the Boss Rush without taking damage.",
 +      "Completa el Boss Rush sin recibir daño.", 25, Category::Randomizer, Type::None, false,
-+      nullptr, true },
++      "textures/icon_achievements/1009-1021-boss-skull.png", true },
 +    { 1022, "Five Seeds", "Completa 5 seeds", "Beat Ganon in 5 seeds.",
 +      "Derrota a Ganon en 5 seeds.", 25, Category::Randomizer, Type::None, false, ICON_MAGIC_BEAN, true },
 +    { 1023, "Money Solves Everything, Twenty Times", "El dinero lo resuelve todo, veinte veces",
@@ -902,8 +908,8 @@ index 00000000..a103e72e
 +
 +// ---------------------------------------------------------------------------
 +// Runtime hook events + fight tracker (phase 3, run #23: the 17 HOOK
-+// achievements; #46 stays pending — see the notes in the registry
-+// and in EvaluateBossDefeat / hook-run23-progress.md).
++// achievements; #46 implemented in run #33 — see CheckDirecto case 46
++// and run33-progress.md).
 +//
 +// Two kinds of runtime signal, one latch:
 +//   * Direct calls from actor code (Heishi2 bribe #35, cow milk #38,
@@ -3916,7 +3922,7 @@ index 1b4f62c4..d8f33d7d 100644
  
  bool VerifyArchiveVersion(OTRVersion version) {
 diff --git a/soh/soh/SohGui/ImGuiUtils.cpp b/soh/soh/SohGui/ImGuiUtils.cpp
-index 968f5eac..d12294a7 100644
+index 968f5eac..bfad5296 100644
 --- a/soh/soh/SohGui/ImGuiUtils.cpp
 +++ b/soh/soh/SohGui/ImGuiUtils.cpp
 @@ -1,7 +1,10 @@
@@ -3930,7 +3936,7 @@ index 968f5eac..d12294a7 100644
  #include "soh/Enhancements/randomizer/rando_hash.h"
  #include "soh/Enhancements/randomizer/randomizerTypes.h"
  
-@@ -279,10 +282,58 @@ void RegisterImGuiItemIcons() {
+@@ -279,10 +282,70 @@ void RegisterImGuiItemIcons() {
          gui->LoadGuiTexture(entry.tex, entry.tex, "", ImVec4(1, 1, 1, 1));
      }
  
@@ -3967,10 +3973,11 @@ index 968f5eac..d12294a7 100644
 +        return;
 +    }
 +    int loaded = 0;
++    int pngLoaded = 0;
 +    int skipped = 0;
 +    for (const Achievements::Def& def : Achievements::GetDefs()) {
 +        if (def.icon == nullptr) {
-+            continue; // pixel-art icons (27): nullptr by design, no texture to load
++            continue; // no icon assigned (should not happen after run #33 ampliada)
 +        }
 +        if (gui->HasTextureByName(def.icon)) {
 +            continue; // already registered (e.g. re-entry)
@@ -3980,25 +3987,36 @@ index 968f5eac..d12294a7 100644
 +            path = path.substr(7);
 +        }
 +        if (!archives->HasFile(path)) {
-+            SPDLOG_WARN("[Achievements] icon missing in oot.o2r, skipping: {} (#{})", def.icon, def.id);
++            SPDLOG_WARN("[Achievements] icon missing, skipping: {} (#{})", def.icon, def.id);
 +            skipped++;
++            continue;
++        }
++        if (path.size() >= 4 && path.compare(path.size() - 4, 4, ".png") == 0) {
++            // Run #33 ampliada: pixel-art icons injected into soh.o2r as
++            // textures/icon_achievements/*.png (bare path, no __OTR__ prefix).
++            // Same HasFile guard as above (checked on the bare path, which
++            // HasFile resolves against every mounted archive, soh.o2r
++            // included): LoadTextureFromRawImage null-derefs when the path
++            // is missing, so a bad path here would crash the boot.
++            gui->LoadTextureFromRawImage(def.icon, def.icon);
++            pngLoaded++;
 +            continue;
 +        }
 +        gui->LoadGuiTexture(def.icon, def.icon, "", ImVec4(1, 1, 1, 1));
 +        loaded++;
 +    }
-+    SPDLOG_INFO("[Achievements] preloaded {} achievement icons ({} skipped as missing)", loaded, skipped);
++    SPDLOG_INFO("[Achievements] preloaded {} achievement icons ({} PNG) ({} skipped as missing)", loaded, pngLoaded, skipped);
  }
 \ No newline at end of file
 diff --git a/soh/soh/SohGui/ImGuiUtils.h b/soh/soh/SohGui/ImGuiUtils.h
-index 89a61b72..3c8a53e3 100644
+index 89a61b72..3d01c831 100644
 --- a/soh/soh/SohGui/ImGuiUtils.h
 +++ b/soh/soh/SohGui/ImGuiUtils.h
 @@ -8,6 +8,7 @@
  
  const char* GetTextureForItemId(uint32_t itemId);
  void RegisterImGuiItemIcons();
-+void RegisterAchievementIcons(); // run #30: preload the 86 achievement icons (key = __OTR__ path)
++void RegisterAchievementIcons(); // run #30/#33 ampliada: preload the achievement icons (game icons by __OTR__ path + pixel-art PNGs from soh.o2r)
  
  typedef struct {
      uint32_t id;
